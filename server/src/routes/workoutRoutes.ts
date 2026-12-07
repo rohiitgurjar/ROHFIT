@@ -1,22 +1,45 @@
-import { Router } from "express";
-import { getWorkouts , getWorkoutById , createWorkout } from "../controllers/workoutControllers";
-import { validate } from "../middleware/validate";
-import { authenticateUser } from "../middleware/authenticateUser";
-import { workoutSchema } from "../schemas/workoutSchema";
 
+import { Router } from "express";
+
+import {
+    getWorkouts,
+    getWorkoutById,
+    createWorkout,
+    updateWorkout,
+    deleteWorkout
+} from "../controllers/workoutControllers";
+
+import { authenticateUser } from "../middleware/authenticateUser";
+import { validate } from "../middleware/validate";
+import { workoutSchema } from "../schemas/workoutSchema";
 
 const router = Router();
 
-//All Routes below required authentication
+// All workout routes require authentication
 
-// GET /api/workouts
+// GET all workouts
 router.get("/", authenticateUser, getWorkouts);
 
-//GET /api/workouts/:id
+// GET one workout
 router.get("/:id", authenticateUser, getWorkoutById);
 
-//POST /api/workouts with ZOD validation
-router.post("/", authenticateUser, validate(workoutSchema), createWorkout);
+// CREATE workout
+router.post(
+    "/",
+    authenticateUser,
+    validate(workoutSchema),
+    createWorkout
+);
 
+// UPDATE workout
+router.put(
+    "/:id",
+    authenticateUser,
+    validate(workoutSchema),
+    updateWorkout
+);
+
+// DELETE workout
+router.delete("/:id", authenticateUser, deleteWorkout);
 
 export default router;
