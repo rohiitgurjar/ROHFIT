@@ -7,7 +7,11 @@ import {
     createWorkout,
     updateWorkout,
     deleteWorkout
-} from "../controllers/workoutControllers";
+} from "../controllers/workoutController";
+
+// Complete Workout
+import { createCompleteWorkoutController } from "../controllers/completeWorkoutController";
+import { createCompleteWorkoutSchema } from "../schemas/createCompleteWorkoutSchema";
 
 import { authenticateUser } from "../middleware/authenticateUser";
 import { validate } from "../middleware/validate";
@@ -41,5 +45,14 @@ router.put(
 
 // DELETE workout
 router.delete("/:id", authenticateUser, deleteWorkout);
+
+
+// Complete Workout
+router.post(
+    "/complete",
+    authenticateUser,
+    validate(createCompleteWorkoutSchema),
+    createCompleteWorkoutController
+);
 
 export default router;

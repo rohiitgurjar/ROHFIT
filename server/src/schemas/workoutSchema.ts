@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 export const workoutSchema = z.object({
-    name: z.string().min(3),
+    name: z.string().trim().min(3).max(100),
 
     type:z.enum([
         "cardio",
         "strength",
-        "flexibility"
+        "flexibility",
     ]),
 
-    duration: z.number().positive()
+    duration: z.int().positive()
 })

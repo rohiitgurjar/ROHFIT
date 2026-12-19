@@ -1,11 +1,18 @@
 import "dotenv/config"
 import express from "express";
 import pool from "./db";
-import workoutRoutes from "./routes/workoutRoutes";
 import { logger } from "./middleware/logger";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFound } from "./middleware/notFound";
+import cors from "cors";
+
+import workoutRoutes from "./routes/workoutRoutes";
 import authRoutes from "./routes/authRoutes";
+import workoutExerciseRoutes from "./routes/workoutExerciseRoutes";
+import workoutSetRoutes from "./routes/workoutSetRoutes";
+import workoutDetailsRoutes from "./routes/workoutDetailsRoutes";
+import foodRoutes from "./routes/foodRoutes";
+import mealRoutes from "./routes/mealRoutes";
 
 const app = express();
 app.use(express.json());
@@ -13,8 +20,33 @@ const PORT = Number(process.env.PORT) || 8000;
 
 app.use(logger);
 
+//CORS Middleware
+
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
 app.use("/api/workouts", workoutRoutes);
 app.use("/api/auth", authRoutes);
+
+// workout exercises
+app.use("/api", workoutExerciseRoutes);
+
+//workout sets
+app.use("/api", workoutSetRoutes);
+
+//workout details
+app.use("/api", workoutDetailsRoutes);
+
+//Food 
+app.use("/api", foodRoutes);
+
+//Meal
+app.use("/api",mealRoutes);
 
 //health endpoint
 app.get("/api/health",(_req,res)=>{
@@ -47,6 +79,7 @@ app.get("/api/db-test", async (_req, res) => {
 
 app.use(notFound);
 app.use(errorHandler);
+
 
 
 app.listen(PORT,()=>{

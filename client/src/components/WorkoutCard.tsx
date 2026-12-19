@@ -1,17 +1,29 @@
 
-import type { Workout } from "../types/workout";
+import { useState } from "react";
+import type { FormEvent } from "react";
+
+import type { NewWorkout, Workout } from "../types/workout";
 
 type WorkoutCardProps = {
   workout: Workout;
   onDelete: (id: number) => void;
   isDeleting: boolean;
+  onUpdate: (id: number, data: NewWorkout) => Promise<void>;
+  isUpdating: boolean;
 };
 
 function WorkoutCard({
   workout,
   onDelete,
   isDeleting,
+  onUpdate,
+  isUpdating,
 }: WorkoutCardProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState(workout.name);
+  const [type, setType] = useState<Workout["type"]>(workout.type);
+  const [duration, setDuration] = useState(String(workout.duration));
+
   const icon =
     workout.type === "cardio"
       ? "🏃"
@@ -19,34 +31,131 @@ function WorkoutCard({
       ? "🏋️"
       : "🧘";
 
+  function startEditing() {
+    setName(workout.name);
+    setType(workout.type);
+    setDuration(String(workout.duration));
+    setIsEditing(true);
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const workoutDuration = Number(duration);
+
+    if (
+      name.trim().length < 3 ||
+      name.trim().length > 100 ||
+      !Number.isInteger(workoutDuration) ||
+      workoutDuration <= 0
+    ) {
+      return;
+    }
+
+    try {
+      await onUpdate(workout.id, {
+        name: name.trim(),
+        type,
+        duration: workoutDuration,
+      });
+
+      setIsEditing(false);
+    } catch {
+      // Dashboard displays the API error.
+      // Keep the form open so the user can retry.
+    }
+  }
+
   return (
     <div className="workout-card">
-      <div className="workout-info">
-        <div className="workout-icon">{icon}</div>
+      {isEditing ? (
+        <form className="workout-edit-form" onSubmit={handleSubmit}>
+          <h3>Edit Workout</h3>
 
-        <div>
-          <h3>{workout.name}</h3>
-          <p>
-            {workout.type} · {workout.date}
-          </p>
-        </div>
-      </div>
+          <label htmlFor={`name-${workout.id}`}>Workout name</label>
+          <input
+            id={`name-${workout.id}`}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            minLength={3}
+            maxLength={100}
+            required
+          />
 
-      <div className="workout-actions">
-        <span className="workout-duration">
-          {workout.duration} min
-        </span>
+          <label htmlFor={`type-${workout.id}`}>Workout type</label>
+          <select
+            id={`type-${workout.id}`}
+            value={type}
+            onChange={(event) =>
+              setType(event.target.value as Workout["type"])
+            }
+          >
+            <option value="cardio">Cardio</option>
+            <option value="strength">Strength</option>
+            <option value="flexibility">Flexibility</option>
+          </select>
 
-        <button
-          type="button"
-          className="delete-button"
-          onClick={() => onDelete(workout.id)}
-          disabled={isDeleting}
-          aria-label={`Delete ${workout.name}`}
-        >
-          {isDeleting ? "Deleting..." : "Delete"}
-        </button>
-      </div>
+          <label htmlFor={`duration-${workout.id}`}>
+            Duration (minutes)
+          </label>
+          <input
+            id={`duration-${workout.id}`}
+            type="number"
+            min="1"
+            step="1"
+            value={duration}
+            onChange={(event) => setDuration(event.target.value)}
+            required
+          />
+
+          <button type="submit" disabled={isUpdating}>
+            {isUpdating ? "Saving..." : "Save Changes"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsEditing(false)}
+            disabled={isUpdating}
+          >
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <>
+          <div className="workout-info">
+            <div className="workout-icon">{icon}</div>
+
+            <div>
+              <h3>{workout.name}</h3>
+              <p>{workout.type} · {workout.date}</p>
+            </div>
+          </div>
+
+          <div className="workout-actions">
+            <span className="workout-duration">
+              {workout.duration} min
+            </span>
+
+            <button
+              type="button"
+              onClick={startEditing}
+              disabled={isDeleting || isUpdating}
+            >
+              Edit
+            </button>
+
+            <button
+              type="button"
+              className="delete-button"
+              onClick={() => onDelete(workout.id)}
+              disabled={isDeleting || isUpdating}
+              aria-label={`Delete ${workout.name}`}
+            >
+              {isDeleting ? "Deleting..." : "Delete"}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

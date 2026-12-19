@@ -33,6 +33,12 @@ type DeleteWorkoutResponse = {
   message?: string;
 };
 
+type UpdateWorkoutResponse = {
+  success: boolean;
+  message: string;
+  data: ApiWorkout;
+};
+
 function toWorkout(workout: ApiWorkout): Workout {
   return {
     id: Number(workout.id),
@@ -50,6 +56,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -151,6 +158,48 @@ function Dashboard() {
     }
   }
 
+  //Update workout through the database
+  async function handleUpdateWorkout(
+    id: number,
+    updatedWorkout: NewWorkout
+  ): Promise<void> {
+    if (!token) {
+      throw new Error("Please log in first.");
+    }
+
+    setActionError("");
+    setUpdatingId(id);
+
+    try {
+      const response = await apiRequest<UpdateWorkoutResponse>(
+        `/workouts/${id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(updatedWorkout),
+        },
+        token
+      );
+
+      const savedWorkout = toWorkout(response.data);
+
+      setWorkouts((previous) =>
+        previous.map((workout) =>
+          workout.id === id ? savedWorkout : workout
+        )
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to update workout.";
+
+      setActionError(message);
+      throw err;
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   const totalMinutes = workouts.reduce(
     (total, workout) => total + workout.duration,
     0
@@ -236,6 +285,8 @@ function Dashboard() {
                 workout={workout}
                 onDelete={handleDeleteWorkout}
                 isDeleting={deletingId === workout.id}
+                onUpdate={handleUpdateWorkout}
+                isUpdating={updatingId === workout.id}
               />
             ))
           )}

@@ -1,6 +1,13 @@
 
 import { Request, Response, NextFunction } from "express";
-import pool from "../db";
+
+import { 
+    findWorkoutsByUserId,
+    findWorkoutsById,
+    createWorkout as createWorkoutRepository,
+    updateWorkout as updateWorkoutRepository,
+    deleteWorkout as deleteWorkoutRepository
+} from "../repositories/workoutRepository";
 
 // Helper: validate authenticated user ID
 const getUserId = (req: Request): number | null => {
@@ -40,15 +47,9 @@ export const getWorkouts = async (
             });
         }
 
-        const result = await pool.query(
-            `SELECT id, name, type, duration, created_at
-             FROM workouts
-             WHERE user_id = $1
-             ORDER BY id`,
-            [userId]
-        );
+        const rows = await findWorkoutsByUserId(userId);
 
-        let workouts = result.rows.map((workout) => ({
+        let workouts = rows.map((workout) => ({
             ...workout,
             id: Number(workout.id)
         }));
@@ -136,14 +137,12 @@ export const getWorkoutById = async (
             });
         }
 
-        const result = await pool.query(
-            `SELECT id, name, type, duration, created_at
-             FROM workouts
-             WHERE id = $1 AND user_id = $2`,
-            [id, userId]
+        const workout = await findWorkoutsById(
+            id,
+            userId
         );
 
-        if (result.rows.length === 0) {
+        if (!workout) {
             return res.status(404).json({
                 success: false,
                 message: "Workout not found"
@@ -153,8 +152,8 @@ export const getWorkoutById = async (
         return res.status(200).json({
             success: true,
             data: {
-                ...result.rows[0],
-                id: Number(result.rows[0].id)
+                ...workout,
+                id: Number(workout.id)
             }
         });
 
@@ -181,19 +180,20 @@ export const createWorkout = async (
 
         const { name, type, duration } = req.body;
 
-        const result = await pool.query(
-            `INSERT INTO workouts (name, type, duration, user_id)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, name, type, duration, created_at`,
-            [name.trim(), type.trim(), duration, userId]
-        );
+        const workout = await createWorkoutRepository(
+            userId,
+            name.trim(),
+            type.trim(),
+            duration
+
+        )
 
         return res.status(201).json({
             success: true,
             message: "Workout created successfully",
             data: {
-                ...result.rows[0],
-                id: Number(result.rows[0].id)
+                ...workout,
+                id: Number(workout.id)
             }
         });
 
@@ -228,15 +228,15 @@ export const updateWorkout = async (
 
         const { name, type, duration } = req.body;
 
-        const result = await pool.query(
-            `UPDATE workouts
-             SET name = $1, type = $2, duration = $3
-             WHERE id = $4 AND user_id = $5
-             RETURNING id, name, type, duration, created_at`,
-            [name.trim(), type.trim(), duration, id, userId]
+        const workout = await updateWorkoutRepository(
+            id,
+            userId,
+            name.trim(),
+            type.trim(),
+            duration
         );
 
-        if (result.rows.length === 0) {
+        if (!workout) {
             return res.status(404).json({
                 success: false,
                 message: "Workout not found"
@@ -247,8 +247,8 @@ export const updateWorkout = async (
             success: true,
             message: "Workout updated successfully",
             data: {
-                ...result.rows[0],
-                id: Number(result.rows[0].id)
+                ...workout,
+                id: Number(workout.id)
             }
         });
 
@@ -281,14 +281,12 @@ export const deleteWorkout = async (
             });
         }
 
-        const result = await pool.query(
-            `DELETE FROM workouts
-             WHERE id = $1 AND user_id = $2
-             RETURNING id`,
-            [id, userId]
+        const workout = await deleteWorkoutRepository(
+            id,
+            userId
         );
 
-        if (result.rows.length === 0) {
+        if (!workout) {
             return res.status(404).json({
                 success: false,
                 message: "Workout not found"
