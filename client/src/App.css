@@ -458,3 +458,46 @@
 .logout-button:hover {
   background: #503030;
 }
+
+.dashboard-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.summary-card {
+  padding: 23px;
+  border: 1px solid #29352d;
+  background: #19211b;
+  border-radius: 15px;
+}
+
+.summary-card h2 {
+  margin: 8px 0 22px;
+  font-size: 20px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 0;
+  border-top: 1px solid #29352d;
+}
+
+.summary-row span {
+  color: #95a198;
+  font-size: 13px;
+}
+
+.summary-row strong {
+  color: #dce7df;
+  font-size: 14px;
+}
+
+@media (max-width: 700px) {
+  .dashboard-summary {
+    grid-template-columns: 1fr;
+  }
+}
