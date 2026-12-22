@@ -501,3 +501,41 @@
     grid-template-columns: 1fr;
   }
 }
+
+.analytics-section {
+  margin-top: 48px;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.chart-card {
+  min-width: 0;
+  padding: 23px;
+  border: 1px solid #29352d;
+  background: #19211b;
+  border-radius: 15px;
+}
+
+.chart-card h3 {
+  margin: 0 0 20px;
+  font-size: 16px;
+}
+
+.chart-card .recharts-text {
+  fill: #849087;
+  font-size: 11px;
+}
+
+.chart-card .recharts-cartesian-grid line {
+  stroke: #29352d;
+}
+
+@media (max-width: 850px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}

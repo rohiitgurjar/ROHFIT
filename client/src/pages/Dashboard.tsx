@@ -11,6 +11,10 @@ import { useAuth } from "../context/useAuth";
 import type { Workout, NewWorkout } from "../types/workout";
 import type { DashboardData } from "../types/dashboard";
 
+// Analytics chart
+import AnalyticsCharts from "../components/AnalyticsCharts";
+import type { AnalyticsData } from "../types/analytics";
+
 type ApiWorkout = {
   id: number | string;
   name: string;
@@ -61,6 +65,10 @@ function Dashboard() {
 
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
+
+  //Analytics
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
 
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -122,6 +130,38 @@ function Dashboard() {
     }
 
     fetchDashboard();
+  }, [token]);
+
+  // Analytics
+  useEffect(() => {
+    async function fetchAnalytics() {
+      try {
+        if (!token) {
+          throw new Error("Please log in first.");
+        }
+
+        const response = await apiRequest<{
+          success: boolean;
+          data: AnalyticsData;
+        }>(
+          "/analytics?days=30",
+          { method: "GET" },
+          token
+        );
+
+        setAnalyticsData(response.data);
+      } catch (err) {
+        setActionError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load analytics."
+        );
+      } finally {
+        setAnalyticsLoading(false);
+      }
+    }
+
+    fetchAnalytics();
   }, [token]);
 
   // Create a workout through the backend.
@@ -233,11 +273,6 @@ function Dashboard() {
       setUpdatingId(null);
     }
   }
-
-  const totalMinutes = workouts.reduce(
-    (total, workout) => total + workout.duration,
-    0
-  );
 
   if (loading) {
     return <main className="dashboard">Loading workouts...</main>;
@@ -404,6 +439,16 @@ function Dashboard() {
           </div>
         </div>
       </section>
+      
+      
+      {analyticsLoading ? (
+          <section className="analytics-section">
+            <p>Loading analytics...</p>
+          </section>
+        ) : analyticsData ? (
+          <AnalyticsCharts data={analyticsData} />
+        ) : null
+      }
 
       <section className="recent-section">
         <div className="section-heading">
