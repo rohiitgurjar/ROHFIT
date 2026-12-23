@@ -15,6 +15,8 @@ import type { DashboardData } from "../types/dashboard";
 import AnalyticsCharts from "../components/AnalyticsCharts";
 import type { AnalyticsData } from "../types/analytics";
 
+import WorkoutBuilder from "../components/WorkoutBuilder";
+
 type ApiWorkout = {
   id: number | string;
   name: string;
@@ -483,9 +485,10 @@ function Dashboard() {
       </section>
 
       <section className="add-workout-section">
-        <WorkoutForm
-          onAddWorkout={handleAddWorkout}
-          isAdding={isAdding}
+        <WorkoutBuilder
+          onCreated={() => {
+            window.location.reload();
+          }}
         />
       </section>
     </main>

@@ -15,7 +15,8 @@ import foodRoutes from "./routes/foodRoutes";
 import mealRoutes from "./routes/mealRoutes";
 import healthTrackingRoutes from "./routes/healthTrackingRoutes";
 import dashboardRoutes from "./routes/dashboardRoutes";
-import analyticsRoutes from "./routes/analyticsRoutes"
+import analyticsRoutes from "./routes/analyticsRoutes";
+import exerciseRoutes from "./routes/exerciseRoutes";
 
 const app = express();
 app.use(express.json());
@@ -59,6 +60,9 @@ app.use("/api",dashboardRoutes);
 
 // Analytics
 app.use("/api",analyticsRoutes);
+
+//exercise
+app.use("/api",exerciseRoutes);
 
 //health endpoint
 app.get("/api/health",(_req,res)=>{

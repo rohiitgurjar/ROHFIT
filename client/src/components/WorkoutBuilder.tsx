@@ -1,0 +1,366 @@
+import { useEffect, useState } from "react";
+
+import { apiRequest } from "../services/api";
+import { useAuth } from "../context/useAuth";
+
+import type { Exercise } from "../types/exercise";
+import type {
+  CompleteWorkoutInput,
+  WorkoutExerciseInput,
+} from "../types/completeWorkout";
+
+type ExercisesResponse = {
+  success: boolean;
+  data: Exercise[];
+};
+
+type WorkoutBuilderProps = {
+  onCreated?: () => void;
+};
+
+function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
+  const { token } = useAuth();
+
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [selectedExercises, setSelectedExercises] = useState<
+    WorkoutExerciseInput[]
+  >([]);
+
+  const [name, setName] = useState("");
+  const [type, setType] = useState("Strength");
+  const [duration, setDuration] = useState("");
+
+  const [loadingExercises, setLoadingExercises] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function fetchExercises() {
+      try {
+        if (!token) return;
+
+        const response = await apiRequest<ExercisesResponse>(
+          "/exercises",
+          { method: "GET" },
+          token
+        );
+
+        setExercises(response.data);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load exercises."
+        );
+      } finally {
+        setLoadingExercises(false);
+      }
+    }
+
+    fetchExercises();
+  }, [token]);
+
+  function addExercise(exerciseId: number) {
+    const alreadyAdded = selectedExercises.some(
+      (exercise) => exercise.exerciseId === exerciseId
+    );
+
+    if (alreadyAdded) return;
+
+    setSelectedExercises((previous) => [
+      ...previous,
+      {
+        exerciseId,
+        orderIndex: previous.length + 1,
+        sets: [
+          {
+            weight: 0,
+            reps: 1,
+            setOrder: 1,
+          },
+        ],
+      },
+    ]);
+  }
+
+  function removeExercise(exerciseId: number) {
+    setSelectedExercises((previous) =>
+      previous
+        .filter((exercise) => exercise.exerciseId !== exerciseId)
+        .map((exercise, index) => ({
+          ...exercise,
+          orderIndex: index + 1,
+        }))
+    );
+  }
+
+  function addSet(exerciseId: number) {
+    setSelectedExercises((previous) =>
+      previous.map((exercise) => {
+        if (exercise.exerciseId !== exerciseId) {
+          return exercise;
+        }
+
+        return {
+          ...exercise,
+          sets: [
+            ...exercise.sets,
+            {
+              weight: 0,
+              reps: 1,
+              setOrder: exercise.sets.length + 1,
+            },
+          ],
+        };
+      })
+    );
+  }
+
+  function updateSet(
+    exerciseId: number,
+    setOrder: number,
+    field: "weight" | "reps",
+    value: number
+  ) {
+    setSelectedExercises((previous) =>
+      previous.map((exercise) => {
+        if (exercise.exerciseId !== exerciseId) {
+          return exercise;
+        }
+
+        return {
+          ...exercise,
+          sets: exercise.sets.map((set) =>
+            set.setOrder === setOrder
+              ? { ...set, [field]: value }
+              : set
+          ),
+        };
+      })
+    );
+  }
+
+  async function handleSubmit(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
+
+    if (selectedExercises.length === 0) {
+      setError("Add at least one exercise.");
+      return;
+    }
+
+    setError("");
+    setSaving(true);
+
+    try {
+      const payload: CompleteWorkoutInput = {
+        name: name.trim(),
+        type,
+        duration: Number(duration),
+        exercises: selectedExercises,
+      };
+
+      await apiRequest(
+        "/workouts/complete",
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+        token
+      );
+
+      setName("");
+      setType("Strength");
+      setDuration("");
+      setSelectedExercises([]);
+
+      onCreated?.();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to create workout."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="workout-builder" onSubmit={handleSubmit}>
+      <div>
+        <p className="eyebrow">WORKOUT TRACKER</p>
+        <h2>Create Complete Workout</h2>
+        <p className="builder-description">
+          Add exercises and record every set.
+        </p>
+      </div>
+
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <label>
+        Workout name
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Push Day"
+          required
+        />
+      </label>
+
+      <label>
+        Workout type
+        <select
+          value={type}
+          onChange={(event) => setType(event.target.value)}
+        >
+          <option value="Strength">Strength</option>
+          <option value="Cardio">Cardio</option>
+          <option value="Hypertrophy">Hypertrophy</option>
+          <option value="Mobility">Mobility</option>
+        </select>
+      </label>
+
+      <label>
+        Duration (minutes)
+        <input
+          type="number"
+          min="1"
+          value={duration}
+          onChange={(event) => setDuration(event.target.value)}
+          required
+        />
+      </label>
+
+      <div className="exercise-picker">
+        <h3>Add Exercise</h3>
+
+        {loadingExercises ? (
+          <p>Loading exercises...</p>
+        ) : (
+          <div className="exercise-options">
+            {exercises.map((exercise) => (
+              <button
+                key={exercise.id}
+                type="button"
+                onClick={() => addExercise(exercise.id)}
+              >
+                {exercise.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="selected-exercises">
+        {selectedExercises.map((selectedExercise) => {
+          const exercise = exercises.find(
+            (item) => item.id === selectedExercise.exerciseId
+          );
+
+          if (!exercise) return null;
+
+          return (
+            <div
+              className="builder-exercise"
+              key={selectedExercise.exerciseId}
+            >
+              <div className="builder-exercise-header">
+                <div>
+                  <h3>{exercise.name}</h3>
+                  <p>
+                    {exercise.muscleGroup}
+                    {exercise.equipment
+                      ? ` • ${exercise.equipment}`
+                      : ""}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className="delete-button"
+                  onClick={() =>
+                    removeExercise(selectedExercise.exerciseId)
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+
+              <div className="sets-header">
+                <span>Set</span>
+                <span>Weight (kg)</span>
+                <span>Reps</span>
+              </div>
+
+              {selectedExercise.sets.map((set) => (
+                <div className="set-row" key={set.setOrder}>
+                  <span>#{set.setOrder}</span>
+
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={set.weight}
+                    onChange={(event) =>
+                      updateSet(
+                        selectedExercise.exerciseId,
+                        set.setOrder,
+                        "weight",
+                        Number(event.target.value)
+                      )
+                    }
+                  />
+
+                  <input
+                    type="number"
+                    min="1"
+                    value={set.reps}
+                    onChange={(event) =>
+                      updateSet(
+                        selectedExercise.exerciseId,
+                        set.setOrder,
+                        "reps",
+                        Number(event.target.value)
+                      )
+                    }
+                  />
+                </div>
+              ))}
+
+              <button
+                type="button"
+                className="add-set-button"
+                onClick={() =>
+                  addSet(selectedExercise.exerciseId)
+                }
+              >
+                + Add Set
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        className="add-workout-button"
+        type="submit"
+        disabled={saving}
+      >
+        {saving ? "Saving..." : "Save Complete Workout"}
+      </button>
+    </form>
+  );
+}
+
+export default WorkoutBuilder;
