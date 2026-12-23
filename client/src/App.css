@@ -668,3 +668,83 @@
 .workout-builder > .add-workout-button {
   width: 100%;
 }
+
+.workout-details {
+  margin-top: 24px;
+  padding: 24px;
+  border-radius: 16px;
+  background: #271616;
+  border: 1px solid #e5e7eb;
+}
+
+.workout-details-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.workout-details-header h2 {
+  margin: 0 0 6px;
+}
+
+.workout-details-header p {
+  margin: 0 0 6px;
+}
+
+.workout-details-header button {
+  cursor: pointer;
+}
+
+.workout-notes {
+  margin: 20px 0;
+  padding: 16px;
+  border-radius: 10px;
+  background: #19292a;
+}
+
+.workout-notes p {
+  margin: 8px 0 0;
+}
+
+.workout-exercises-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.workout-exercise-detail {
+  padding: 18px;
+  border-radius: 12px;
+  background: #21342a;
+  border: 1px solid #1e3328;
+}
+
+.exercise-detail-header h3 {
+  margin: 0 0 4px;
+}
+
+.exercise-detail-header span {
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.sets-table {
+  margin-top: 16px;
+}
+
+.sets-table-header,
+.sets-table-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 10px 12px;
+}
+
+.sets-table-header {
+  font-weight: 600;
+  border-bottom: 1px solid #4881d6;
+}
+
+.sets-table-row {
+  border-bottom: 1px solid #89a8e4;
+}

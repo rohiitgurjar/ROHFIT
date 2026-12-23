@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import type { FormEvent } from "react";
 
@@ -10,6 +9,7 @@ type WorkoutCardProps = {
   isDeleting: boolean;
   onUpdate: (id: number, data: NewWorkout) => Promise<void>;
   isUpdating: boolean;
+  onClick?: () => void;
 };
 
 function WorkoutCard({
@@ -18,6 +18,7 @@ function WorkoutCard({
   isDeleting,
   onUpdate,
   isUpdating,
+  onClick,
 }: WorkoutCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(workout.name);
@@ -122,12 +123,25 @@ function WorkoutCard({
         </form>
       ) : (
         <>
-          <div className="workout-info">
+          <div
+            className="workout-info workout-info-clickable"
+            onClick={onClick}
+            role={onClick ? "button" : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            onKeyDown={(event) => {
+              if (onClick && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                onClick();
+              }
+            }}
+          >
             <div className="workout-icon">{icon}</div>
 
             <div>
               <h3>{workout.name}</h3>
-              <p>{workout.type} · {workout.date}</p>
+              <p>
+                {workout.type} · {workout.date}
+              </p>
             </div>
           </div>
 

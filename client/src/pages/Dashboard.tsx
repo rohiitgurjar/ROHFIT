@@ -17,6 +17,8 @@ import type { AnalyticsData } from "../types/analytics";
 
 import WorkoutBuilder from "../components/WorkoutBuilder";
 
+import WorkoutDetails from "../components/WorkoutDetails";
+
 type ApiWorkout = {
   id: number | string;
   name: string;
@@ -71,6 +73,8 @@ function Dashboard() {
   //Analytics
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
+
+  const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
 
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -478,11 +482,19 @@ function Dashboard() {
                 isDeleting={deletingId === workout.id}
                 onUpdate={handleUpdateWorkout}
                 isUpdating={updatingId === workout.id}
+                onClick={() => setSelectedWorkoutId(workout.id)}
               />
             ))
           )}
         </div>
       </section>
+
+      {selectedWorkoutId !== null && (
+        <WorkoutDetails
+          workoutId={selectedWorkoutId}
+          onClose={() => setSelectedWorkoutId(null)}
+        />
+      )}
 
       <section className="add-workout-section">
         <WorkoutBuilder
