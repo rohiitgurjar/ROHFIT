@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 
 import {
-    addSetToWorkoutExercise
+    addSetToWorkoutExercise,
+    updateWorkoutSet,
+    deleteWorkoutSet
 } from "../repositories/workoutSetRepository";
 
 const getUserId = (req: Request): number | null => {
@@ -72,6 +74,112 @@ export const addSet = async (
             success: true,
             message: "Set added successfully",
             data: result
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updateSet = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const userId = getUserId(req);
+        const workoutSetId = Number(req.params.id);
+
+        if (userId === null) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid authenticated user"
+            });
+        }
+
+        if (
+            !Number.isSafeInteger(workoutSetId) ||
+            workoutSetId <= 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid workout set ID"
+            });
+        }
+
+        const {
+            weight,
+            reps,
+            setOrder
+        } = req.body;
+
+        const result = await updateWorkoutSet(
+            workoutSetId,
+            userId,
+            weight,
+            reps,
+            setOrder
+        );
+
+        if (!result) {
+            return res.status(404).json({
+                success: false,
+                message: "Workout set not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Workout set updated successfully",
+            data: result
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteSet = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const userId = getUserId(req);
+        const workoutSetId = Number(req.params.id);
+
+        if (userId === null) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid authenticated user"
+            });
+        }
+
+        if (
+            !Number.isSafeInteger(workoutSetId) ||
+            workoutSetId <= 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid workout set ID"
+            });
+        }
+
+        const result = await deleteWorkoutSet(
+            workoutSetId,
+            userId
+        );
+
+        if (!result) {
+            return res.status(404).json({
+                success: false,
+                message: "Workout set not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Workout set deleted successfully"
         });
 
     } catch (error) {

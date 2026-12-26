@@ -13,8 +13,8 @@ export const findWorkoutsByUserId = async (userId: number) => {
 };
 
 export const findWorkoutsById = async (
-        workoutId = Number,
-        userId = Number
+        workoutId: number,
+        userId: number
         ) => {
         const result = await pool.query(
             `SELECT id, name, type, duration, performed_at, notes, created_at

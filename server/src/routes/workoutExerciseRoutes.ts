@@ -1,8 +1,13 @@
 import { Router } from "express";
 import { authenticateUser } from "../middleware/authenticateUser";
-import { addExercise } from "../controllers/workoutExerciseController";
 import { validate } from "../middleware/validate";
 import { addExerciseToWorkoutSchema } from "../schemas/workoutExerciseSchema";
+import { 
+        addExercise,
+        updateExercise,
+        deleteExercise
+} from "../controllers/workoutExerciseController";
+
 
 const router = Router();
 
@@ -11,6 +16,19 @@ router.post(
     authenticateUser,
     validate(addExerciseToWorkoutSchema),
     addExercise
+);
+
+router.put(
+    "/workout-exercises/:id",
+    authenticateUser,
+    validate(addExerciseToWorkoutSchema),
+    updateExercise
+);
+
+router.delete(
+    "/workout-exercises/:id",
+    authenticateUser,
+    deleteExercise
 );
 
 export default router;
