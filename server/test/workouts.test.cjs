@@ -271,3 +271,96 @@ test("meal date filter uses the same India day boundary as dashboard", async () 
     await api("meals?date=2026-02-30", { status: 400 });
     await api("meals", { body: { name: "Invalid portion", entries: [{ foodId: rice.id, quantityGrams: 0.001 }] }, status: 400 });
 });
+
+test("water and weight logs support date-scoped CRUD, protect ownership and refresh dashboard", async () => {
+    const today = (await pool.query("SELECT CURRENT_DATE::text AS day")).rows[0].day;
+    const baseWater = (await api("dashboard")).today.waterMl;
+    const first = await api("water", { body: { amountMl: 250 }, status: 201 });
+    const second = await api("water", { body: { amountMl: 500 }, status: 201 });
+    const old = await api("water", { body: { amountMl: 900, recordedAt: "2025-09-10T18:30:00.000Z" }, status: 201 });
+    assert.deepEqual((await api("water?date=2025-09-11")).map(r => r.id), [old.id]);
+    assert.equal((await api("water?date=2025-09-10")).length, 0);
+    assert.equal((await api("water?date=" + today, { token: other })).length, 0);
+    assert.equal((await api("dashboard")).today.waterMl, baseWater + 750);
+
+    await api("water/" + first.id, { method: "PUT", token: other, body: { amountMl: 300 }, status: 404 });
+    await api("water/" + first.id, { method: "DELETE", token: other, status: 404 });
+    const edited = await api("water/" + first.id, { method: "PUT", body: { amountMl: 300 } });
+    assert.equal(edited.recordedAt, first.recordedAt);
+    await api("water/" + second.id, { method: "DELETE" });
+    assert.equal((await api("dashboard")).today.waterMl, baseWater + 300);
+    assert.equal((await api("analytics?days=1")).water[0].waterMl, baseWater + 300);
+
+    const w1 = await api("weight", { body: { weight: 71.25 }, status: 201 });
+    const w2 = await api("weight", { body: { weight: 70.5 }, status: 201 });
+    assert.equal((await api("dashboard")).latestWeight, 70.5);
+    assert.equal((await api("analytics?days=1")).weight.length, 1);
+    assert.equal((await api("analytics?days=1")).weight[0].weight, 70.5);
+    assert.equal((await api("weight?date=" + today, { token: other })).length, 0);
+    await api("weight/" + w2.id, { method: "PUT", token: other, body: { weight: 69 }, status: 404 });
+    await api("weight/" + w2.id, { method: "DELETE", token: other, status: 404 });
+    await api("weight/" + w2.id, { method: "PUT", body: { weight: 70.75 } });
+    assert.equal((await api("dashboard")).latestWeight, 70.75);
+    await api("weight/" + w2.id, { method: "DELETE" });
+    assert.equal((await api("dashboard")).latestWeight, 71.25);
+    await api("weight/" + w1.id, { method: "DELETE" });
+    assert.equal((await api("dashboard")).latestWeight, null);
+});
+
+test("health input rejects invalid dates, values, IDs and unauthenticated operations", async () => {
+    for (const path of ["water", "weight", "goals"]) {
+        await api(path, { token: "", status: 401 });
+        await api(path, { body: {}, token: "", status: 401 });
+        await api(path + "/1", { method: "DELETE", token: "", status: 401 });
+        await api(path + "/1", { method: "PUT", body: {}, token: "", status: 401 });
+        await api(path + "/bad-id", { method: "DELETE", status: 400 });
+    }
+    await api("water?date=2026-02-30", { status: 400 });
+    await api("weight?date=2026-01-01&date=2026-01-02", { status: 400 });
+    for (const amountMl of [0, -5, 1.5, "500", 10001])
+        await api("water", { body: { amountMl }, status: 400 });
+    for (const weight of [0, 0.001, -5, "70", 1000])
+        await api("weight", { body: { weight }, status: 400 });
+    await api("water", { body: { amountMl: 100, recordedAt: "2099-01-01T00:00:00.000Z" }, status: 400 });
+    await api("goals", { body: { goalType: "unsupported", targetValue: 2, startDate: "2025-10-01" }, status: 400 });
+    await api("goals", { body: { goalType: "workouts", targetValue: 0, startDate: "2025-10-01" }, status: 400 });
+    await api("goals", { body: { goalType: "workouts", targetValue: 2, startDate: "2025-10-01", endDate: "2025-09-30" }, status: 400 });
+});
+
+test("goals compute live progress in the requested period from owner logs and support editing/deletion", async () => {
+    const startDate = "2025-10-01", endDate = "2025-10-02";
+    const makeGoal = (goalType, targetValue) => api("goals", {
+        body: { goalType, targetValue, startDate, endDate }, status: 201
+    });
+    const sessions = await makeGoal("workouts", 2);
+    const minutes = await makeGoal("workout_minutes", 60);
+    const waterDays = await makeGoal("water_logged_days", 2);
+    const future = await api("goals", { body: { goalType: "workouts", targetValue: 1, startDate: "2099-01-01" }, status: 201 });
+    const find = async id => (await api("goals")).find(goal => goal.id === id);
+    assert.equal((await find(sessions.id)).status, "ended");
+    assert.equal((await find(future.id)).status, "upcoming");
+    assert.deepEqual(await api("goals", { token: other }), []);
+    await api("goals/" + sessions.id, { method: "PUT", token: other, body: { goalType: "workouts", targetValue: 1, startDate }, status: 404 });
+    await api("goals/" + sessions.id, { method: "DELETE", token: other, status: 404 });
+    const first = await api("workouts", { body: { ...base, duration: 20, performedAt: "2025-09-30T18:30:00.000Z" }, status: 201 });
+    await api("workouts", { body: { ...base, duration: 40, performedAt: "2025-10-02T18:29:00.000Z" }, status: 201 });
+    await api("workouts", { body: { ...base, duration: 80, performedAt: "2025-10-02T18:30:00.000Z" }, status: 201 });
+    await api("workouts", { token: other, body: { ...base, duration: 600, performedAt: "2025-10-01T12:00:00.000Z" }, status: 201 });
+    assert.equal((await find(sessions.id)).progress, 2);
+    assert.equal((await find(sessions.id)).status, "completed");
+    assert.equal((await find(minutes.id)).progress, 60);
+    await api("workouts/" + first.id, { method: "DELETE" });
+    assert.equal((await find(sessions.id)).progress, 1);
+    assert.equal((await find(sessions.id)).status, "ended");
+
+    await api("water", { body: { amountMl: 200, recordedAt: "2025-09-30T18:30:00.000Z" }, status: 201 });
+    await api("water", { body: { amountMl: 500, recordedAt: "2025-10-01T06:30:00.000Z" }, status: 201 });
+    await api("water", { token: other, body: { amountMl: 100, recordedAt: "2025-10-02T06:30:00.000Z" }, status: 201 });
+    assert.equal((await find(waterDays.id)).progress, 1);
+    await api("water", { body: { amountMl: 100, recordedAt: "2025-10-02T06:30:00.000Z" }, status: 201 });
+    assert.equal((await find(waterDays.id)).progress, 2);
+    await api("goals/" + sessions.id, { method: "PUT", body: { goalType: "workouts", targetValue: 1, startDate, endDate } });
+    assert.equal((await find(sessions.id)).status, "completed");
+    await api("goals/" + sessions.id, { method: "DELETE" });
+    assert.equal(await find(sessions.id), undefined);
+});

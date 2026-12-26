@@ -890,3 +890,36 @@ span.food-source { text-decoration: none; }
   .nutrition-values strong { font-size: 18px; }
   .nutrition-date-control { width: 100%; }
 }
+
+/* Health & progress */
+.progress-page, .progress-page .summary-card, .progress-page .chart-card { min-width: 0; }
+.progress-page .section-heading { flex-wrap: wrap; gap: 12px; }
+.progress-page h2, .progress-page h3 { margin-top: 0; }
+.health-date-control, .health-actions { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.health-date-control { max-width: 100%; }
+.progress-page label { display: grid; color: #aebbb2; gap: 6px; font-size: 13px; min-width: 0; }
+.progress-page input:not([type=checkbox]), .progress-page select {
+  min-width: 0; width: 100%; max-width: 100%; color: #ecf4ec; color-scheme: dark;
+  font: inherit; padding: 10px; background: #142019; border: 1px solid #465549; border-radius: 8px;
+}
+.health-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 14px 0 24px; }
+.health-metric { display: grid; gap: 6px; padding: 14px 0; }
+.health-metric strong { font-size: 30px; color: #b7f45a; overflow-wrap: anywhere; }
+.health-metric span { font-size: 13px; color: #aebbb2; }
+.health-form { display: grid; gap: 12px; margin: 8px 0 20px; }
+.health-actions .add-workout-button { width: auto; }
+.health-record-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid #35473a; flex-wrap: wrap; }
+.health-record-list { max-height: 300px; overflow: auto; }
+.fitness-goals { margin-top: 24px; }
+.goal-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 14px 0; }
+.goal-card { display: grid; gap: 8px; align-content: start; background: #18241c; border: 1px solid #35473a; border-radius: 12px; padding: 16px; min-width: 0; }
+.goal-card p, .goal-card h3 { margin: 0; overflow-wrap: anywhere; }
+.goal-status { font-size: 12px; text-transform: capitalize; color: #bdc8c1; border: 1px solid #465549; border-radius: 20px; padding: 3px 8px; }
+.goal-completed { color: #b7f45a; border-color: #759a3b; }
+.goal-progress-value { font-size: 19px; color: #dce7df; overflow-wrap: anywhere; }
+.goal-card progress { height: 10px; width: 100%; accent-color: #a3e635; }
+.goal-form { border-top: 1px solid #35473a; margin-top: 20px; padding-top: 20px; }
+.goal-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+@media (max-width: 780px) {
+  .health-grid, .goal-list, .goal-fields { grid-template-columns: minmax(0,1fr); }
+}

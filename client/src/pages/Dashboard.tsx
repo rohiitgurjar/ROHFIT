@@ -210,6 +210,7 @@ function Dashboard() {
         <div className="summary-card">
           <p className="eyebrow">HEALTH</p>
           <h2>Today's Progress</h2>
+          <Link to="/progress" className="history-link">Log health &amp; goals</Link>
 
           <div className="summary-row">
             <span>Water</span>
@@ -232,6 +233,10 @@ function Dashboard() {
                 ? `${dashboardData.latestWeight} kg`
                 : "Not recorded"}
             </strong>
+          </div>
+          <div className="summary-row">
+            <span>Goals in current period</span>
+            <strong>{dashboardData?.activeGoals.length ?? 0}</strong>
           </div>
         </div>
       </section>

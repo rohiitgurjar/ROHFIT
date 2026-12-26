@@ -67,7 +67,8 @@ export const getDashboardData = async (userId: number) => {
                 SELECT weight
                 FROM weight_records
                 WHERE user_id = $1
-                ORDER BY recorded_at DESC
+                AND recorded_at <= NOW()
+                ORDER BY recorded_at DESC, id DESC
                 LIMIT 1
             ) AS latest_weight,
 

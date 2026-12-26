@@ -5,14 +5,14 @@ export const getWeightTrend = async (
     days: number
 ) => {
     const result = await pool.query(
-        `SELECT
+        `SELECT DISTINCT ON (recorded_at::date)
             recorded_at::date::text AS date,
             weight
          FROM weight_records
          WHERE user_id = $1
            AND recorded_at >= CURRENT_DATE - ($2::int - 1)
            AND recorded_at < CURRENT_DATE + 1
-         ORDER BY recorded_at`,
+         ORDER BY recorded_at::date, recorded_at DESC, id DESC`,
         [userId, days]
     );
 
