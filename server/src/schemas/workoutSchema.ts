@@ -5,5 +5,7 @@ export const workoutSchema = z.object({
     type: z.string().trim().toLowerCase().pipe(
         z.enum(["cardio", "strength", "flexibility", "hypertrophy", "mobility"])
     ),
-    duration: z.int().positive()
+    duration: z.int().positive().max(2147483647),
+    performedAt: z.string().datetime().optional(),
+    notes: z.string().trim().max(1000).optional()
 });

@@ -1,5 +1,6 @@
 
 import { Request, Response, NextFunction } from "express";
+import { workoutQuerySchema } from "../schemas/workoutQuerySchema";
 
 import { 
     findWorkoutsByUserId,
@@ -47,66 +48,17 @@ export const getWorkouts = async (
             });
         }
 
-        const rows = await findWorkoutsByUserId(userId);
-
-        let workouts = rows.map((workout) => ({
-            ...workout,
-            id: Number(workout.id)
-        }));
-
-        const { type, minDuration, search, sortBy, order } = req.query;
-
-        if (type) {
-            workouts = workouts.filter(
-                (w) => w.type.toLowerCase() === String(type).toLowerCase()
-            );
-        }
-
-        if (minDuration !== undefined) {
-            const min = Number(minDuration);
-
-            if (!Number.isFinite(min) || min < 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: "minDuration must be non-negative"
-                });
-            }
-
-            workouts = workouts.filter((w) => w.duration >= min);
-        }
-
-        if (search) {
-            workouts = workouts.filter(
-                (w) => w.name.toLowerCase().includes(String(search).toLowerCase())
-            );
-        }
-
-        if (sortBy && sortBy !== "duration") {
+        const parsed = workoutQuerySchema.safeParse(req.query);
+        if (!parsed.success) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid sortBy parameter"
+                message: "Invalid workout filters",
+                errors: parsed.error.issues
             });
         }
 
-        if (order && order !== "asc" && order !== "desc") {
-            return res.status(400).json({
-                success: false,
-                message: "Order must be asc or desc"
-            });
-        }
-
-        if (sortBy === "duration") {
-            workouts.sort((a, b) =>
-                order === "desc"
-                    ? b.duration - a.duration
-                    : a.duration - b.duration
-            );
-        }
-
-        return res.status(200).json({
-            success: true,
-            data: workouts
-        });
+        const { workouts, pagination } = await findWorkoutsByUserId(userId, parsed.data);
+        return res.status(200).json({ success: true, data: workouts, pagination });
 
     } catch (error) {
         next(error);
@@ -178,14 +130,15 @@ export const createWorkout = async (
             });
         }
 
-        const { name, type, duration } = req.body;
+        const { name, type, duration, performedAt, notes } = req.body;
 
         const workout = await createWorkoutRepository(
             userId,
             name.trim(),
             type.trim(),
-            duration
-
+            duration,
+            performedAt,
+            notes
         )
 
         return res.status(201).json({
@@ -226,14 +179,16 @@ export const updateWorkout = async (
             });
         }
 
-        const { name, type, duration } = req.body;
+        const { name, type, duration, performedAt, notes } = req.body;
 
         const workout = await updateWorkoutRepository(
             id,
             userId,
             name.trim(),
             type.trim(),
-            duration
+            duration,
+            performedAt,
+            notes
         );
 
         if (!workout) {

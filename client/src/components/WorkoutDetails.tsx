@@ -289,7 +289,7 @@ function WorkoutDetails({
               Performed:{" "}
               {new Date(
                 workout.performedAt
-              ).toLocaleString()}
+              ).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
             </p>
           )}
         </div>

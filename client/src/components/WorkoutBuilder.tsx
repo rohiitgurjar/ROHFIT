@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "../services/api";
 import { useAuth } from "../context/useAuth";
 
-import { workoutTypes } from "../types/workout";
+import { workoutTypes, workoutDay, dayToTimestamp } from "../types/workout";
 import type { Exercise } from "../types/exercise";
 import type {
   CompleteWorkoutInput,
@@ -16,7 +16,7 @@ type ExercisesResponse = {
 };
 
 type WorkoutBuilderProps = {
-  onCreated?: () => void;
+  onCreated?: (id: number) => void;
 };
 
 function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
@@ -30,6 +30,9 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
   const [name, setName] = useState("");
   const [type, setType] = useState("strength");
   const [duration, setDuration] = useState("");
+  const [performedOn, setPerformedOn] = useState(workoutDay);
+  const [notes, setNotes] = useState("");
+  const [exerciseSearch, setExerciseSearch] = useState("");
 
   const [loadingExercises, setLoadingExercises] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -166,24 +169,22 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
       return;
     }
 
-    if (selectedExercises.length === 0) {
-      setError("Add at least one exercise.");
-      return;
-    }
-
     setError("");
     setSaving(true);
 
     try {
-      const payload: CompleteWorkoutInput = {
+      const metadata: Omit<CompleteWorkoutInput, "exercises"> = {
         name: name.trim(),
         type,
         duration: Number(duration),
-        exercises: selectedExercises,
+        performedAt: performedOn === workoutDay() ? new Date().toISOString() : dayToTimestamp(performedOn),
+        notes: notes.trim(),
       };
+      const hasExercises = selectedExercises.length > 0;
+      const payload = hasExercises ? { ...metadata, exercises: selectedExercises } : metadata;
 
-      await apiRequest(
-        "/workouts/complete",
+      const response = await apiRequest<{ data: { id: number } }>(
+        hasExercises ? "/workouts/complete" : "/workouts",
         {
           method: "POST",
           body: JSON.stringify(payload),
@@ -194,9 +195,12 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
       setName("");
       setType("strength");
       setDuration("");
+      setPerformedOn(workoutDay());
+      setNotes("");
+      setExerciseSearch("");
       setSelectedExercises([]);
 
-      onCreated?.();
+      onCreated?.(response.data.id);
     } catch (err) {
       setError(
         err instanceof Error
@@ -208,14 +212,18 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
     }
   }
 
+  const matchingExercises = exercises.filter(exercise =>
+    [exercise.name, exercise.muscleGroup, exercise.equipment ?? ""].some(value =>
+      value.toLowerCase().includes(exerciseSearch.trim().toLowerCase())
+    )
+  );
+
   return (
     <form className="workout-builder" onSubmit={handleSubmit}>
       <div>
         <p className="eyebrow">WORKOUT TRACKER</p>
-        <h2>Create Complete Workout</h2>
-        <p className="builder-description">
-          Add exercises and record every set.
-        </p>
+        <h2>Log a workout</h2>
+        <p className="builder-description">Record a session, with exercises and sets if needed.</p>
       </div>
 
       {error && (
@@ -259,18 +267,38 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
         />
       </label>
 
+      <div className="workout-fields">
+        <label>
+          Workout date
+          <input type="date" required value={performedOn}
+            onChange={event => setPerformedOn(event.target.value)} />
+        </label>
+        <label>
+          Notes (optional)
+          <textarea maxLength={1000} rows={2} value={notes}
+            onChange={event => setNotes(event.target.value)}
+            placeholder="How did this session go?" />
+        </label>
+      </div>
+
       <div className="exercise-picker">
-        <h3>Add Exercise</h3>
+        <h3>Exercises (optional)</h3>
+        <label>
+          Find exercise
+          <input value={exerciseSearch} onChange={event => setExerciseSearch(event.target.value)} placeholder="Name, muscle or equipment" />
+        </label>
 
         {loadingExercises ? (
           <p>Loading exercises...</p>
         ) : (
           <div className="exercise-options">
             {!exercises.length && <p>No exercises available. Ask the site owner to load the exercise catalogue.</p>}
-            {exercises.map((exercise) => (
+            {exercises.length > 0 && !matchingExercises.length && <p>No matching exercises.</p>}
+            {matchingExercises.map((exercise) => (
               <button
                 key={exercise.id}
                 type="button"
+                disabled={saving || selectedExercises.some(item => item.exerciseId === exercise.id)}
                 onClick={() => addExercise(exercise.id)}
               >
                 {exercise.name}
@@ -385,7 +413,7 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
         type="submit"
         disabled={saving}
       >
-        {saving ? "Saving..." : "Save Complete Workout"}
+        {saving ? "Saving..." : selectedExercises.length ? "Save Complete Workout" : "Save Workout"}
       </button>
     </form>
   );

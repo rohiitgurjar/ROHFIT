@@ -145,3 +145,57 @@ test("repeat setup keeps demo foods unique and nutrition scales with grams", asy
     assert.equal((await api("dashboard")).today.calories, 195);
     assert.equal((await api("analytics?days=1")).nutrition[0].calories, 195);
 });
+
+test("workout history filters and paginates in SQL while isolating users", async () => {
+    const prefix = "History pagination";
+    const jobs = [
+        { name: prefix + " A", type: "cardio", duration: 25, performedAt: "2026-08-09T18:30:00.000Z" },
+        { name: prefix + " B", type: "strength", duration: 45, performedAt: "2026-08-10T06:00:00.000Z" },
+        { name: prefix + " C", type: "strength", duration: 60, performedAt: "2026-08-11T06:00:00.000Z" },
+        { name: prefix + " D", type: "strength", duration: 35, performedAt: "2026-08-11T06:00:00.000Z" },
+    ];
+    for (const body of jobs) await api("workouts", { body, status: 201 });
+    await api("workouts", { token: other, body: { ...jobs[1], duration: 99 }, status: 201 });
+    const path = "workouts?search=" + encodeURIComponent(prefix.toLowerCase()) + "&limit=2&sortBy=duration&order=desc";
+    async function list(query) {
+        const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${query}`, {
+            headers: { Authorization: "Bearer " + owner }
+        });
+        assert.equal(response.status, 200);
+        return response.json();
+    }
+    const first = await list(path);
+    assert.deepEqual(first.data.map(w => w.duration), [60, 45]);
+    assert.deepEqual(first.pagination, { page: 1, limit: 2, total: 4, totalPages: 2 });
+    const second = await list(path + "&page=2");
+    assert.deepEqual(second.data.map(w => w.duration), [35, 25]);
+    const beyond = await list(path + "&page=3");
+    assert.deepEqual(beyond.data, []);
+    assert.equal(beyond.pagination.total, 4);
+    const filtered = await list(path + "&type=Strength&minDuration=40&from=2026-08-10&to=2026-08-10");
+    assert.equal(filtered.pagination.total, 1);
+    assert.equal(filtered.data[0].name, prefix + " B");
+    assert.equal((await list("workouts?search=%25")).data.length, 0);
+    assert.equal((await list("workouts?search=" + encodeURIComponent("' OR true --"))).pagination.total, 0);
+    for (const q of ["limit=101", "page=0", "page=NaN", "order=garbage", "sortBy=DROP", "from=2026-08-12&to=2026-08-11", "limit=1&limit=2"]) {
+        await api("workouts?" + q, { status: 400 });
+    }
+});
+
+test("workout dates and notes are preserved, editable and clearable", async () => {
+    const performedAt = "2026-08-09T18:30:00.000Z";
+    const w = await api("workouts/complete", { body: {
+        ...base, performedAt, notes: " First session ", exercises: [exercise(squat, 1)]
+    }, status: 201 });
+    assert.equal(w.performed_at, performedAt);
+    assert.equal(w.notes, "First session");
+    const path = "workouts/" + w.id;
+    const unchanged = await api(path, { method: "PUT", body: { ...base, duration: 55 } });
+    assert.equal(unchanged.performed_at, performedAt);
+    assert.equal(unchanged.notes, "First session");
+    const changed = await api(path, { method: "PUT", body: { ...base, performedAt: "2026-08-11T18:30:00.000Z", notes: "" } });
+    assert.equal(changed.performed_at, "2026-08-11T18:30:00.000Z");
+    assert.equal(changed.notes, null);
+    assert.equal((await api(path + "/details")).notes, null);
+    await api(path, { method: "PUT", body: { ...base, notes: "x".repeat(1001) }, status: 400 });
+});

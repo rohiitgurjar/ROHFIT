@@ -1,115 +1,19 @@
-
 import { useEffect, useState } from "react";
-
+import { Link } from "react-router-dom";
 import StatCard from "../components/StatCard";
-import WorkoutCard from "../components/WorkoutCard";
-import { normalizeWorkoutType } from "../types/workout";
-
+import AnalyticsCharts from "../components/AnalyticsCharts";
 import { apiRequest } from "../services/api";
 import { useAuth } from "../context/useAuth";
-
-import type { Workout, NewWorkout } from "../types/workout";
-import type { DashboardData } from "../types/dashboard";
-
-// Analytics chart
-import AnalyticsCharts from "../components/AnalyticsCharts";
+import type { DashboardData, DashboardResponse } from "../types/dashboard";
 import type { AnalyticsData } from "../types/analytics";
 
-import WorkoutBuilder from "../components/WorkoutBuilder";
-
-import WorkoutDetails from "../components/WorkoutDetails";
-
-type ApiWorkout = {
-  id: number | string;
-  name: string;
-  type: string;
-  performed_at: string | null;
-  duration: number;
-  created_at: string;
-};
-
-type WorkoutsResponse = {
-  success: boolean;
-  data: ApiWorkout[];
-};
-
-type DeleteWorkoutResponse = {
-  success: boolean;
-  message?: string;
-};
-
-type UpdateWorkoutResponse = {
-  success: boolean;
-  message: string;
-  data: ApiWorkout;
-};
-
-function toWorkout(workout: ApiWorkout): Workout {
-  return {
-    id: Number(workout.id),
-    name: workout.name,
-    type: normalizeWorkoutType(workout.type),
-    duration: Number(workout.duration),
-    date: new Date(workout.performed_at ?? workout.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }),
-  };
-}
-
 function Dashboard() {
-  const { token } = useAuth();
-
-  const [workouts, setWorkouts] = useState<Workout[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(0);
-  const refresh = () => setRevision(value => value + 1);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
-
+  const { token, user } = useAuth();
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
-
-  //Analytics
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
-
-  const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
-
-  const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-
-
-
-  // Fetch existing workouts when Dashboard loads.
-  useEffect(() => {
-    let cancelled = false;
-    async function fetchWorkouts() {
-      try {
-        if (!token) {
-          throw new Error("Please log in first.");
-        }
-
-        const response = await apiRequest<WorkoutsResponse>(
-          "/workouts",
-          { method: "GET" },
-          token
-        );
-
-        if (cancelled) return;
-        setWorkouts(response.data.map(toWorkout));
-      } catch (err) {
-        if (cancelled) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load workouts."
-        );
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    
-    fetchWorkouts();
-    return () => { cancelled = true; };
-  }, [token, revision]);
 
   // Fetch dashboard
   useEffect(() => {
@@ -120,10 +24,7 @@ function Dashboard() {
           throw new Error("Please log in first.");
         }
 
-        const response = await apiRequest<{
-          success: boolean;
-          data: DashboardData;
-        }>("/dashboard", { method: "GET" }, token);
+        const response = await apiRequest<DashboardResponse>("/dashboard", { method: "GET" }, token);
 
         if (cancelled) return;
         setDashboardData(response.data);
@@ -141,7 +42,7 @@ function Dashboard() {
 
     fetchDashboard();
     return () => { cancelled = true; };
-  }, [token, revision]);
+  }, [token]);
 
   // Analytics
   useEffect(() => {
@@ -177,95 +78,7 @@ function Dashboard() {
 
     fetchAnalytics();
     return () => { cancelled = true; };
-  }, [token, revision]);
-
-  // Delete a workout through the backend.
-  async function handleDeleteWorkout(id: number) {
-    if (!token) {
-      setActionError("Please log in first.");
-      return;
-    }
-
-    setActionError("");
-    setDeletingId(id);
-
-    try {
-      await apiRequest<DeleteWorkoutResponse>(
-        `/workouts/${id}`,
-        { method: "DELETE" },
-        token
-      );
-
-      if (selectedWorkoutId === id) setSelectedWorkoutId(null);
-      refresh();
-      setWorkouts((previous) =>
-        previous.filter((workout) => workout.id !== id)
-      );
-    } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : "Failed to delete workout."
-      );
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
-  //Update workout through the database
-  async function handleUpdateWorkout(
-    id: number,
-    updatedWorkout: NewWorkout
-  ): Promise<void> {
-    if (!token) {
-      throw new Error("Please log in first.");
-    }
-
-    setActionError("");
-    setUpdatingId(id);
-
-    try {
-      const response = await apiRequest<UpdateWorkoutResponse>(
-        `/workouts/${id}`,
-        {
-          method: "PUT",
-          body: JSON.stringify(updatedWorkout),
-        },
-        token
-      );
-
-      const savedWorkout = toWorkout(response.data);
-      refresh();
-      setWorkouts((previous) =>
-        previous.map((workout) =>
-          workout.id === id ? savedWorkout : workout
-        )
-      );
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Failed to update workout.";
-
-      setActionError(message);
-      throw err;
-    } finally {
-      setUpdatingId(null);
-    }
-  }
-
-  if (loading) {
-    return <main className="dashboard">Loading workouts...</main>;
-  }
-
-  if (error) {
-    return (
-      <main className="dashboard">
-        <h2>Unable to load workouts</h2>
-        <p>{error}</p>
-      </main>
-    );
-  }
+  }, [token]);
 
   return (
     <main className="dashboard">
@@ -278,7 +91,8 @@ function Dashboard() {
           </p>
         </div>
 
-        <div className="user-avatar">R</div>
+        <Link to="/workouts#log-workout" className="add-workout-button dashboard-log-link">Log workout</Link>
+        <div className="user-avatar">{user?.name.trim().slice(0, 1).toUpperCase() || "R"}</div>
       </header>
 
       {actionError && (
@@ -287,6 +101,7 @@ function Dashboard() {
         </p>
       )}
 
+      {!dashboardLoading && !dashboardData ? <p className="empty-message">Dashboard totals unavailable. Reload to retry.</p> : <>
       <section className="stats-grid">
         <StatCard
           title="Calories"
@@ -421,6 +236,7 @@ function Dashboard() {
       </section>
       
       
+      </>}
       {analyticsLoading ? (
           <section className="analytics-section">
             <p>Loading analytics...</p>
@@ -432,50 +248,27 @@ function Dashboard() {
 
       <section className="recent-section">
         <div className="section-heading">
-          <div>
-            <p className="eyebrow">YOUR ACTIVITY</p>
-            <h2>Recent Workouts</h2>
+          <h2>Recent Workouts</h2>
+          <Link className="history-link" to="/workouts">View history</Link>
+        </div>
+        {dashboardLoading ? <p>Loading workouts…</p> : !dashboardData ? (
+          <p className="empty-message">Workout summary unavailable.</p>
+        ) : dashboardData.recentWorkouts.length === 0 ? (
+          <p className="empty-message">Log your first workout to see it here.</p>
+        ) : (
+          <div className="workout-list">
+            {dashboardData.recentWorkouts.map(workout => (
+              <Link key={workout.id} className="workout-card recent-workout-link" to={`/workouts?workout=${workout.id}`}>
+                <div className="workout-info">
+                  <div><h3>{workout.name}</h3><p>{workout.type}{workout.performedAt ? " · " + new Date(workout.performedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : ""}</p></div>
+                </div>
+                <span className="workout-duration">{workout.duration} min ›</span>
+              </Link>
+            ))}
           </div>
-
-          <span className="workout-count">
-            {workouts.length} sessions
-          </span>
-        </div>
-
-        <div className="workout-list">
-          {workouts.length === 0 ? (
-            <p className="empty-message">
-              No workouts found. Add your first workout.
-            </p>
-          ) : (
-            workouts.map((workout) => (
-              <WorkoutCard
-                key={workout.id}
-                workout={workout}
-                onDelete={handleDeleteWorkout}
-                isDeleting={deletingId === workout.id}
-                onUpdate={handleUpdateWorkout}
-                isUpdating={updatingId === workout.id}
-                onClick={() => setSelectedWorkoutId(workout.id)}
-              />
-            ))
-          )}
-        </div>
-      </section>
-
-      {selectedWorkoutId !== null && (
-        <WorkoutDetails
-          key={`${selectedWorkoutId}-${revision}`}
-          workoutId={selectedWorkoutId}
-          onClose={() => setSelectedWorkoutId(null)}
-        />
-      )}
-
-      <section className="add-workout-section">
-        <WorkoutBuilder onCreated={refresh} />
+        )}
       </section>
     </main>
   );
 }
-
 export default Dashboard;

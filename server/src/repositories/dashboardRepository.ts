@@ -88,10 +88,10 @@ export const getDashboardData = async (userId: number) => {
             name,
             type,
             duration,
-            performed_at
+            COALESCE(performed_at, created_at) AS performed_at
         FROM workouts
         WHERE user_id = $1
-        ORDER BY COALESCE(performed_at, created_at) DESC
+        ORDER BY COALESCE(performed_at, created_at) DESC, id DESC
         LIMIT 5
         `,
         [userId]

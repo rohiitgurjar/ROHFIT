@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 
 
@@ -28,21 +28,12 @@ function DashboardLayout({ children }: DashboardLayoutProps) {
         <p className="nav-label">MENU</p>
 
         <nav className="navigation">
-          <a className="nav-link active" href="#">
+          <NavLink to="/dashboard" className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}>
             <span>▦</span> Dashboard
-          </a>
-
-          <a className="nav-link" href="#">
+          </NavLink>
+          <NavLink to="/workouts" className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}>
             <span>🏋️</span> Workouts
-          </a>
-
-          <a className="nav-link" href="#">
-            <span>📊</span> Progress
-          </a>
-
-          <a className="nav-link" href="#">
-            <span>👤</span> Profile
-          </a>
+          </NavLink>
         </nav>
 
         <div className="sidebar-footer">

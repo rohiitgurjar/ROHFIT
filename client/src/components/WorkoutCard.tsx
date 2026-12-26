@@ -1,4 +1,4 @@
-import { workoutTypes } from "../types/workout";
+import { workoutTypes, dayToTimestamp } from "../types/workout";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
@@ -25,6 +25,8 @@ function WorkoutCard({
   const [name, setName] = useState(workout.name);
   const [type, setType] = useState<Workout["type"]>(workout.type);
   const [duration, setDuration] = useState(String(workout.duration));
+  const [performedOn, setPerformedOn] = useState(workout.performedOn);
+  const [notes, setNotes] = useState(workout.notes);
 
   const icon =
     workout.type === "cardio"
@@ -37,6 +39,8 @@ function WorkoutCard({
     setName(workout.name);
     setType(workout.type);
     setDuration(String(workout.duration));
+    setPerformedOn(workout.performedOn);
+    setNotes(workout.notes);
     setIsEditing(true);
   }
 
@@ -60,6 +64,8 @@ function WorkoutCard({
         name: name.trim(),
         type,
         duration: workoutDuration,
+        ...(performedOn !== workout.performedOn ? { performedAt: dayToTimestamp(performedOn) } : {}),
+        notes: notes.trim(),
       });
 
       setIsEditing(false);
@@ -112,6 +118,13 @@ function WorkoutCard({
             required
           />
 
+          <label htmlFor={`day-${workout.id}`}>Workout date</label>
+          <input id={`day-${workout.id}`} type="date" required value={performedOn}
+            onChange={event => setPerformedOn(event.target.value)} />
+          <label htmlFor={`notes-${workout.id}`}>Notes (optional)</label>
+          <textarea id={`notes-${workout.id}`} rows={2} maxLength={1000} value={notes}
+            onChange={event => setNotes(event.target.value)} />
+
           <button type="submit" disabled={isUpdating || type === "other"}>
             {isUpdating ? "Saving..." : "Save Changes"}
           </button>
@@ -145,6 +158,7 @@ function WorkoutCard({
               <p>
                 {workout.type} · {workout.date}
               </p>
+              {workout.notes && <p className="workout-card-note">{workout.notes}</p>}
             </div>
           </div>
 
