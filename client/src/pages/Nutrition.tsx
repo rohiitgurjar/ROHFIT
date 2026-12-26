@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { apiRequest } from "../services/api";
 import { workoutDay } from "../types/workout";
@@ -9,6 +10,7 @@ import NutritionValues from "../components/NutritionValues";
 
 export default function Nutrition() {
   const { token } = useAuth();
+  const { hash } = useLocation();
   const [day, setDay] = useState(workoutDay);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: MealsResponse; error?: string } | null>(null);
@@ -20,6 +22,8 @@ export default function Nutrition() {
   const key = day + "#" + revision;
   const loaded = result?.key === key ? result : null;
   const data = loaded?.data;
+
+  useEffect(() => { if (hash === "#log-meal") document.getElementById("log-meal")?.scrollIntoView({ behavior: "smooth" }); }, [hash]);
 
   useEffect(() => {
     if (!token) return;

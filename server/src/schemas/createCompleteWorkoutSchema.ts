@@ -14,7 +14,7 @@ export const createCompleteWorkoutSchema = workoutSchema.extend({
                     reps: z.coerce.number().int().positive(),
                     setOrder: z.coerce.number().int().positive()
                 })
-            )
+            ).max(100)
         })
-    ).min(1)
+    ).min(1).max(100)
 });

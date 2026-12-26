@@ -8,6 +8,9 @@ export const errorHandler = (
     next: NextFunction
 ) => {
     if (res.headersSent) return next(err);
+    if (err.type === "entity.too.large") {
+        return res.status(413).json({ success: false, message: "Request body is too large." });
+    }
     if (err instanceof AppError) {
         return res.status(err.statusCode).json({ success: false, message: err.message });
     }

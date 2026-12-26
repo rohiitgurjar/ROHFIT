@@ -20,8 +20,8 @@ export default function HealthTrends({ data }: { data: AnalyticsData }) {
         <ResponsiveContainer width="100%" height={240} minWidth={0}>
           <LineChart data={points}>
             <CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="date" tickFormatter={displayDate} minTickGap={20}/>
-            <YAxis domain={["auto","auto"]} width={50}/><Tooltip labelFormatter={label => displayDate(String(label))}/>
-            <Line type="linear" dataKey="weight" name="Weight (kg)" stroke="#a3e635" strokeWidth={2} connectNulls dot={{r:3}} isAnimationActive={false}/>
+            <YAxis domain={["auto","auto"]} width={50}/><Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line-strong)", color: "var(--text)", borderRadius: 10 }} itemStyle={{ color: "var(--text)" }} labelFormatter={label => displayDate(String(label))}/>
+            <Line type="linear" dataKey="weight" name="Weight (kg)" stroke="var(--accent-text)" strokeWidth={2} connectNulls dot={{r:3}} isAnimationActive={false}/>
           </LineChart>
         </ResponsiveContainer>}
     </div>
@@ -30,8 +30,8 @@ export default function HealthTrends({ data }: { data: AnalyticsData }) {
         <ResponsiveContainer width="100%" height={240} minWidth={0}>
           <BarChart data={points}>
             <CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="date" tickFormatter={displayDate} minTickGap={20}/>
-            <YAxis width={50}/><Tooltip labelFormatter={label => displayDate(String(label))}/>
-            <Bar dataKey="waterMl" name="Water logged (ml)" fill="#a3e635" isAnimationActive={false}/>
+            <YAxis width={50}/><Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line-strong)", color: "var(--text)", borderRadius: 10 }} itemStyle={{ color: "var(--text)" }} labelFormatter={label => displayDate(String(label))}/>
+            <Bar dataKey="waterMl" name="Water logged (ml)" fill="var(--accent-text)" isAnimationActive={false}/>
           </BarChart>
         </ResponsiveContainer>}
     </div>

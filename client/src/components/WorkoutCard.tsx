@@ -125,12 +125,12 @@ function WorkoutCard({
           <textarea id={`notes-${workout.id}`} rows={2} maxLength={1000} value={notes}
             onChange={event => setNotes(event.target.value)} />
 
-          <button type="submit" disabled={isUpdating || type === "other"}>
+          <button type="submit" className="add-workout-button" disabled={isUpdating || type === "other"}>
             {isUpdating ? "Saving..." : "Save Changes"}
           </button>
 
           <button
-            type="button"
+            type="button" className="secondary-button"
             onClick={() => setIsEditing(false)}
             disabled={isUpdating}
           >
@@ -168,7 +168,7 @@ function WorkoutCard({
             </span>
 
             <button
-              type="button"
+              type="button" className="secondary-button"
               onClick={startEditing}
               disabled={isDeleting || isUpdating}
             >

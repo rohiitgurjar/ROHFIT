@@ -12,7 +12,12 @@ const pool = new Pool({
             user: process.env.DB_USER,
             password: process.env.DB_PASSWORD || undefined,
         }),
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 15000,
     options: "-c timezone=Asia/Kolkata"
 });
+
+// An idle connection can fail when the managed database disconnects.
+pool.on("error", () => console.error("PostgreSQL idle connection closed unexpectedly."));
 
 export default pool;

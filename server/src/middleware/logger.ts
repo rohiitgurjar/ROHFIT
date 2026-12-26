@@ -5,7 +5,7 @@ export const logger = (
     res: Response,
     next: NextFunction
 ) => {
-    console.log(`${req.method} ${req.url}`);
+    console.log(`${req.method} ${req.path}`);
 
     next();
 }

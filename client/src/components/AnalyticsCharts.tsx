@@ -51,11 +51,11 @@ function AnalyticsCharts({ data }: AnalyticsChartsProps) {
                   tickFormatter={formatDate}
                 />
                 <YAxis />
-                <Tooltip />
+                <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line-strong)", color: "var(--text)", borderRadius: 10 }} itemStyle={{ color: "var(--text)" }} />
                 <Line
                   type="monotone"
                   dataKey="weight"
-                  stroke="#a3e635"
+                  stroke="var(--accent-text)"
                   strokeWidth={3}
                   dot
                 />
@@ -78,11 +78,11 @@ function AnalyticsCharts({ data }: AnalyticsChartsProps) {
                   tickFormatter={formatDate}
                 />
                 <YAxis />
-                <Tooltip />
+                <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line-strong)", color: "var(--text)", borderRadius: 10 }} itemStyle={{ color: "var(--text)" }} />
                 <Bar
                   dataKey="waterMl"
                   name="Water (ml)"
-                  fill="#a3e635"
+                  fill="var(--accent-text)"
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -103,18 +103,18 @@ function AnalyticsCharts({ data }: AnalyticsChartsProps) {
                   tickFormatter={formatDate}
                 />
                 <YAxis />
-                <Tooltip />
+                <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line-strong)", color: "var(--text)", borderRadius: 10 }} itemStyle={{ color: "var(--text)" }} />
                 <Legend />
                 <Line
                   type="monotone"
                   dataKey="calories"
-                  stroke="#a3e635"
+                  stroke="var(--accent-text)"
                   name="Calories"
                 />
                 <Line
                   type="monotone"
                   dataKey="protein"
-                  stroke="#dce7df"
+                  stroke="var(--chart-secondary)"
                   name="Protein"
                 />
               </LineChart>
@@ -136,17 +136,17 @@ function AnalyticsCharts({ data }: AnalyticsChartsProps) {
                   tickFormatter={formatDate}
                 />
                 <YAxis />
-                <Tooltip />
+                <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line-strong)", color: "var(--text)", borderRadius: 10 }} itemStyle={{ color: "var(--text)" }} />
                 <Legend />
                 <Bar
                   dataKey="workoutCount"
                   name="Workouts"
-                  fill="#a3e635"
+                  fill="var(--accent-text)"
                 />
                 <Bar
                   dataKey="totalDuration"
                   name="Minutes"
-                  fill="#dce7df"
+                  fill="var(--chart-secondary)"
                 />
               </BarChart>
             </ResponsiveContainer>

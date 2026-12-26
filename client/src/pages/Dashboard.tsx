@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import StatCard from "../components/StatCard";
-import AnalyticsCharts from "../components/AnalyticsCharts";
 import { apiRequest } from "../services/api";
 import { useAuth } from "../context/useAuth";
 import type { DashboardData, DashboardResponse } from "../types/dashboard";
 import type { AnalyticsData } from "../types/analytics";
+
+const AnalyticsCharts = lazy(() => import("../components/AnalyticsCharts"));
 
 function Dashboard() {
   const { token, user } = useAuth();
@@ -84,15 +85,15 @@ function Dashboard() {
     <main className="dashboard">
       <header className="dashboard-header">
         <div>
-          <p className="eyebrow">OVERVIEW</p>
+          <p className="dashboard-date">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}</p>
           <h1>Dashboard</h1>
-          <p className="subtitle">
-            Track your progress and stay consistent.
-          </p>
+          <p className="subtitle">Welcome back, {user?.name.trim().split(/\s+/)[0] || "athlete"}.</p>
         </div>
 
-        <Link to="/workouts#log-workout" className="add-workout-button dashboard-log-link">Log workout</Link>
-        <div className="user-avatar">{user?.name.trim().slice(0, 1).toUpperCase() || "R"}</div>
+        <div className="dashboard-quick-actions">
+          <Link to="/nutrition#log-meal" className="secondary-button dashboard-log-link">Log meal</Link>
+          <Link to="/workouts#log-workout" className="add-workout-button dashboard-log-link">+ Log workout</Link>
+        </div>
       </header>
 
       {actionError && (
@@ -102,13 +103,13 @@ function Dashboard() {
       )}
 
       {!dashboardLoading && !dashboardData ? <p className="empty-message">Dashboard totals unavailable. Reload to retry.</p> : <>
-      <section className="stats-grid">
+      <section className="dashboard-overview"><div className="section-heading"><h2>Today at a glance</h2></div><div className="stats-grid">
         <StatCard
           title="Calories"
           value={
             dashboardLoading
               ? "..."
-              : `${Math.round(dashboardData?.today.calories ?? 0)}`
+              : `${Math.round(dashboardData?.today.calories ?? 0)} kcal`
           }
           description="Today's calories"
           icon="🔥"
@@ -119,7 +120,7 @@ function Dashboard() {
           value={
             dashboardLoading
               ? "..."
-              : `${Math.round(dashboardData?.today.protein ?? 0)}g`
+              : `${Math.round(dashboardData?.today.protein ?? 0)} g`
           }
           description="Today's protein"
           icon="🥩"
@@ -130,7 +131,7 @@ function Dashboard() {
           value={
             dashboardLoading
               ? "..."
-              : `${dashboardData?.today.waterMl ?? 0}ml`
+              : `${dashboardData?.today.waterMl ?? 0} ml`
           }
           description="Today's water"
           icon="💧"
@@ -165,12 +166,12 @@ function Dashboard() {
           value={
             dashboardLoading
               ? "..."
-              : `${Math.round(dashboardData?.today.carbs ?? 0)}g`
+              : `${Math.round(dashboardData?.today.carbs ?? 0)} g`
           }
           description="Today's carbohydrates"
           icon="🍚"
         />
-      </section>
+      </div></section>
 
       <section className="dashboard-summary">
         <div className="summary-card">
@@ -248,7 +249,7 @@ function Dashboard() {
             <p>Loading analytics...</p>
           </section>
         ) : analyticsData ? (
-          <AnalyticsCharts data={analyticsData} />
+          <Suspense fallback={<p className="empty-message" role="status">Loading charts…</p>}><AnalyticsCharts data={analyticsData} /></Suspense>
         ) : null
       }
 

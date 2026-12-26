@@ -1,9 +1,14 @@
-import "dotenv/config"
+import "dotenv/config";
 import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+
+import { getServerConfig } from "./config";
+import pool from "./db";
 import { logger } from "./middleware/logger";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFound } from "./middleware/notFound";
-import cors from "cors";
+import { apiLimiter } from "./middleware/rateLimits";
 
 import workoutRoutes from "./routes/workoutRoutes";
 import authRoutes from "./routes/authRoutes";
@@ -17,71 +22,49 @@ import dashboardRoutes from "./routes/dashboardRoutes";
 import analyticsRoutes from "./routes/analyticsRoutes";
 import exerciseRoutes from "./routes/exerciseRoutes";
 
-if (process.env.NODE_ENV === "production" &&
-    (!process.env.CLIENT_ORIGIN || !process.env.JWT_SECRET ||
-        !(process.env.DATABASE_URL || (process.env.DB_HOST && process.env.DB_NAME)))) {
-    throw new Error("Set CLIENT_ORIGIN, JWT_SECRET and PostgreSQL connection settings");
-}
-
+const config = getServerConfig();
 const app = express();
-app.use(express.json());
 const PORT = Number(process.env.PORT) || 8000;
 
+app.disable("x-powered-by");
+app.set("trust proxy", config.trustProxyHops || false);
+app.use(helmet({ strictTransportSecurity: config.production ? undefined : false }));
 app.use(logger);
 
-//CORS Middleware
-
-app.use(
-  cors({
-    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+app.use(cors({
+    origin: (origin, callback) => callback(null, origin === config.clientOrigin),
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
+    exposedHeaders: ["RateLimit", "RateLimit-Policy", "Retry-After"]
+}));
+
+// Liveness does not depend on the database. Readiness checks connectivity.
+app.get("/api/health", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ status: "OK", message: "RohFit API is running" });
+});
+// Reject abusive requests before parsing. Prevent cached private API responses.
+app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+app.use("/api", apiLimiter);
+app.get("/api/ready", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        await pool.query("SELECT 1");
+        res.json({ status: "OK", database: "connected" });
+    } catch {
+        res.status(503).json({ status: "unavailable", database: "unavailable" });
+    }
+});
+
+app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/workouts", workoutRoutes);
 app.use("/api/auth", authRoutes);
-
-// workout exercises
-app.use("/api", workoutExerciseRoutes);
-
-//workout sets
-app.use("/api", workoutSetRoutes);
-
-//workout details
-app.use("/api", workoutDetailsRoutes);
-
-//Food 
-app.use("/api", foodRoutes);
-
-//Meal
-app.use("/api",mealRoutes);
-
-//Health Tracking
-app.use("/api", healthTrackingRoutes);
-
-// Dashboard
-app.use("/api",dashboardRoutes);
-
-// Analytics
-app.use("/api",analyticsRoutes);
-
-//exercise
-app.use("/api",exerciseRoutes);
-
-//health endpoint
-app.get("/api/health",(_req,res)=>{
-    res.status(200).json({
-        status:"OK",
-        message:"RohFit API is running"
-    });
-});
+app.use("/api", workoutExerciseRoutes, workoutSetRoutes, workoutDetailsRoutes);
+app.use("/api", foodRoutes, mealRoutes, healthTrackingRoutes);
+app.use("/api", dashboardRoutes, analyticsRoutes, exerciseRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
-
-
-
 export default app;
 
 if (require.main === module) {

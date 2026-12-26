@@ -364,3 +364,86 @@ test("goals compute live progress in the requested period from owner logs and su
     await api("goals/" + sessions.id, { method: "DELETE" });
     assert.equal(await find(sessions.id), undefined);
 });
+
+test("security headers, CORS allowlist, readiness and request size limit", async () => {
+    const root = `http://127.0.0.1:${server.address().port}/api`;
+    const live = await fetch(root + "/health");
+    assert.equal(live.status, 200);
+    assert.equal(live.headers.get("x-powered-by"), null);
+    assert.equal(live.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(live.headers.get("cache-control"), "no-store");
+    const ready = await fetch(root + "/ready");
+    assert.equal(ready.status, 200);
+    assert.equal((await ready.json()).database, "connected");
+    const allowed = new URL(process.env.CLIENT_ORIGIN || "http://localhost:5173").origin;
+    const cors = await fetch(root + "/dashboard", { headers: { Origin: allowed, Authorization: "Bearer " + owner } });
+    assert.equal(cors.status, 200);
+    assert.equal(cors.headers.get("access-control-allow-origin"), allowed);
+    assert.equal(cors.headers.get("cache-control"), "no-store");
+    const denied = await fetch(root + "/health", { headers: { Origin: "https://untrusted.example" } });
+    assert.equal(denied.headers.get("access-control-allow-origin"), null);
+    const preflight = await fetch(root + "/workouts", {
+        method: "OPTIONS", headers: { Origin: allowed, "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization,content-type" }
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), allowed);
+    const oversized = await fetch(root + "/auth/register", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Large", email: "large@example.org", password: "x".repeat(120_000) })
+    });
+    assert.equal(oversized.status, 413);
+    assert.match((await oversized.json()).message, /too large/i);
+    const malformed = await fetch(root + "/auth/register", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{"
+    });
+    assert.equal(malformed.status, 400);
+});
+
+test("production config rejects invalid origins, weak secrets and unsafe proxy configuration", () => {
+    const { getServerConfig } = require("../dist/config");
+    const keys = ["NODE_ENV", "CLIENT_ORIGIN", "JWT_SECRET", "TRUST_PROXY_HOPS"];
+    const before = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+    try {
+        process.env.NODE_ENV = "production";
+        process.env.CLIENT_ORIGIN = "http://localhost:5173";
+        process.env.JWT_SECRET = "x".repeat(64);
+        process.env.TRUST_PROXY_HOPS = "0";
+        assert.throws(getServerConfig, /HTTPS CLIENT_ORIGIN/);
+        process.env.CLIENT_ORIGIN = "https://rohfit.example";
+        process.env.JWT_SECRET = "weak";
+        assert.throws(getServerConfig, /JWT_SECRET/);
+        process.env.JWT_SECRET = "x".repeat(64);
+        process.env.TRUST_PROXY_HOPS = "true";
+        assert.throws(getServerConfig, /TRUST_PROXY_HOPS/);
+        process.env.TRUST_PROXY_HOPS = "1";
+        assert.deepEqual(getServerConfig(), { production: true, clientOrigin: "https://rohfit.example", trustProxyHops: 1 });
+    } finally {
+        for (const key of keys) {
+            if (before[key] === undefined) delete process.env[key];
+            else process.env[key] = before[key];
+        }
+    }
+});
+
+test("bcrypt byte limit and failed-login throttling do not block authenticated activity", async () => {
+    await api("auth/register", { body: { name: "Too Long", email: "long@example.org", password: "🙂".repeat(19) }, status: 400 });
+    await api("auth/login", { body: { email: "missing@example.org", password: "🙂".repeat(19) }, status: 400 });
+    const path = `http://127.0.0.1:${server.address().port}/api/auth/login`;
+    let blocked = false;
+    for (let i = 0; i < 13; i++) {
+        const response = await fetch(path, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: "missing@example.org", password: "incorrect-password" })
+        });
+        const result = await response.json();
+        if (response.status === 429) {
+            assert.ok(Number(response.headers.get("retry-after")) > 0);
+            assert.match(result.message, /too many login attempts/i);
+            blocked = true;
+            break;
+        }
+        assert.equal(response.status, 401);
+        assert.equal(result.message, "Invalid email or password");
+    }
+    assert.ok(blocked, "Repeated login failures should receive HTTP 429");
+    assert.ok((await api("dashboard")).today);
+});

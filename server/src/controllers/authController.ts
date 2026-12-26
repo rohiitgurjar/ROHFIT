@@ -3,6 +3,9 @@ import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import pool from "../db";
 
+// Fixed bcrypt hash of an unused placeholder; missing accounts take the same costly comparison path.
+const placeholderHash = "$2b$12$8gHjH7Iem/mqWJXxHTn73.6EzbVeVYxlI0iDNZUvwTIgYkjFEaIE6";
+
 export const registerUser = async (
     req: Request,
     res: Response,
@@ -77,22 +80,9 @@ export const loginUser = async (
             [email]
         );
 
-        if (result.rows.length === 0) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid email or password"
-            });
-        }
-
         const user = result.rows[0];
-
-        // 2. Verify password
-        const isPasswordValid = await bcrypt.compare(
-            password,
-            user.password_hash
-        );
-
-        if (!isPasswordValid) {
+        const isPasswordValid = await bcrypt.compare(password, user?.password_hash ?? placeholderHash);
+        if (!user || !isPasswordValid) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password"
@@ -114,7 +104,7 @@ export const loginUser = async (
         const token = jwt.sign(
             { userId: user.id },
             jwtSecret,
-            { expiresIn }
+            { expiresIn, algorithm: "HS256" }
         );
 
         // 5. Return safe user details and token
