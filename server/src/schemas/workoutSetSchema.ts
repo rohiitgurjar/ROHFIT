@@ -5,3 +5,5 @@ export const addSetToWorkoutExerciseSchema = z.object({
     reps: z.coerce.number().int().positive(),
     setOrder: z.coerce.number().int().positive()
 });
+
+export const appendSetSchema = addSetToWorkoutExerciseSchema.partial({ setOrder: true });

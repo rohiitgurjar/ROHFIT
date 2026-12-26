@@ -1,6 +1,5 @@
 import "dotenv/config"
 import express from "express";
-import pool from "./db";
 import { logger } from "./middleware/logger";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFound } from "./middleware/notFound";
@@ -18,6 +17,12 @@ import dashboardRoutes from "./routes/dashboardRoutes";
 import analyticsRoutes from "./routes/analyticsRoutes";
 import exerciseRoutes from "./routes/exerciseRoutes";
 
+if (process.env.NODE_ENV === "production" &&
+    (!process.env.CLIENT_ORIGIN || !process.env.JWT_SECRET ||
+        !(process.env.DATABASE_URL || (process.env.DB_HOST && process.env.DB_NAME)))) {
+    throw new Error("Set CLIENT_ORIGIN, JWT_SECRET and PostgreSQL connection settings");
+}
+
 const app = express();
 app.use(express.json());
 const PORT = Number(process.env.PORT) || 8000;
@@ -28,7 +33,7 @@ app.use(logger);
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
@@ -72,32 +77,13 @@ app.get("/api/health",(_req,res)=>{
     });
 });
 
-//temporary database test route
-app.get("/api/db-test", async (_req, res) => {
-    try {
-        const result = await pool.query("SELECT NOW() AS current_time");
-
-        res.status(200).json({
-            success: true,
-            message: "PostgreSQL connected successfully",
-            time: result.rows[0].current_time
-        });
-    } catch (error) {
-        console.error("Database connection failed:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Database connection failed"
-        });
-    }
-});
-
-
 app.use(notFound);
 app.use(errorHandler);
 
 
 
-app.listen(PORT,()=>{
-    console.log(`RohFit server running at http://localhost:${PORT}`);
-})
+export default app;
+
+if (require.main === module) {
+    app.listen(PORT, () => console.log(`RohFit listening on port ${PORT}`));
+}

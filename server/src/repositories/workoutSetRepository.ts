@@ -5,40 +5,40 @@ export const addSetToWorkoutExercise = async (
     userId: number,
     weight: number,
     reps: number,
-    setOrder: number
+    setOrder?: number
 ) => {
-    const ownershipCheck = await pool.query(
-        `SELECT we.id
-         FROM workout_exercises we
-         JOIN workouts w
-             ON w.id = we.workout_id
-         WHERE we.id = $1
-           AND w.user_id = $2`,
-        [workoutExerciseId, userId]
-    );
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        // Serialize appends to this exercise. A deleted set can leave gaps.
+        const owned = await client.query(
+            `SELECT we.id FROM workout_exercises we
+             JOIN workouts w ON w.id = we.workout_id
+             WHERE we.id = $1 AND w.user_id = $2
+             FOR UPDATE OF we`,
+            [workoutExerciseId, userId]
+        );
+        if (!owned.rowCount) {
+            await client.query("ROLLBACK");
+            return null;
+        }
 
-    if (ownershipCheck.rows.length === 0) {
-        return null;
+        const result = await client.query(
+            `INSERT INTO workout_sets (workout_exercise_id, weight, reps, set_order)
+             SELECT $1::bigint, $2::numeric, $3::int,
+                    COALESCE($4::int, MAX(set_order) + 1, 1)
+             FROM workout_sets WHERE workout_exercise_id = $1
+             RETURNING id, workout_exercise_id, weight, reps, set_order`,
+            [workoutExerciseId, weight, reps, setOrder ?? null]
+        );
+        await client.query("COMMIT");
+        return result.rows[0];
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
     }
-
-    const result = await pool.query(
-        `INSERT INTO workout_sets (
-            workout_exercise_id,
-            weight,
-            reps,
-            set_order
-        )
-        VALUES ($1, $2, $3, $4)
-        RETURNING id, workout_exercise_id, weight, reps, set_order`,
-        [
-            workoutExerciseId,
-            weight,
-            reps,
-            setOrder
-        ]
-    );
-
-    return result.rows[0];
 };
 
 export const updateWorkoutSet = async (

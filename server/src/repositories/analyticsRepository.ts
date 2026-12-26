@@ -6,11 +6,12 @@ export const getWeightTrend = async (
 ) => {
     const result = await pool.query(
         `SELECT
-            recorded_at::date AS date,
+            recorded_at::date::text AS date,
             weight
          FROM weight_records
          WHERE user_id = $1
-           AND recorded_at >= CURRENT_DATE - ($2 * INTERVAL '1 day')
+           AND recorded_at >= CURRENT_DATE - ($2::int - 1)
+           AND recorded_at < CURRENT_DATE + 1
          ORDER BY recorded_at`,
         [userId, days]
     );
@@ -24,11 +25,12 @@ export const getWaterTrend = async (
 ) => {
     const result = await pool.query(
         `SELECT
-            recorded_at::date AS date,
+            recorded_at::date::text AS date,
             SUM(amount_ml) AS water_ml
          FROM water_intake
          WHERE user_id = $1
-           AND recorded_at >= CURRENT_DATE - ($2 * INTERVAL '1 day')
+           AND recorded_at >= CURRENT_DATE - ($2::int - 1)
+           AND recorded_at < CURRENT_DATE + 1
          GROUP BY recorded_at::date
          ORDER BY date`,
         [userId, days]
@@ -43,7 +45,7 @@ export const getNutritionTrend = async (
 ) => {
     const result = await pool.query(
         `SELECT
-            m.consumed_at::date AS date,
+            m.consumed_at::date::text AS date,
 
             COALESCE(SUM(
                 f.calories_per_100g *
@@ -72,8 +74,8 @@ export const getNutritionTrend = async (
              ON f.id = me.food_id
 
          WHERE m.user_id = $1
-           AND m.consumed_at >=
-               CURRENT_DATE - ($2 * INTERVAL '1 day')
+           AND m.consumed_at >= CURRENT_DATE - ($2::int - 1)
+           AND m.consumed_at < CURRENT_DATE + 1
 
          GROUP BY m.consumed_at::date
          ORDER BY date`,
@@ -89,15 +91,14 @@ export const getWorkoutTrend = async (
 ) => {
     const result = await pool.query(
         `SELECT
-            performed_at::date AS date,
+            COALESCE(performed_at, created_at)::date::text AS date,
             COUNT(*) AS workout_count,
             COALESCE(SUM(duration), 0) AS total_duration
          FROM workouts
          WHERE user_id = $1
-           AND performed_at IS NOT NULL
-           AND performed_at >=
-               CURRENT_DATE - ($2 * INTERVAL '1 day')
-         GROUP BY performed_at::date
+           AND COALESCE(performed_at, created_at) >= CURRENT_DATE - ($2::int - 1)
+           AND COALESCE(performed_at, created_at) < CURRENT_DATE + 1
+         GROUP BY COALESCE(performed_at, created_at)::date
          ORDER BY date`,
         [userId, days]
     );

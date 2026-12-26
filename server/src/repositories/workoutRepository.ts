@@ -5,7 +5,7 @@ export const findWorkoutsByUserId = async (userId: number) => {
         `SELECT id, name, type, duration, performed_at, notes, created_at
          FROM workouts
          WHERE user_id = $1
-         ORDER BY id`,
+         ORDER BY COALESCE(performed_at, created_at) DESC, id DESC`,
         [userId]
     );
 
@@ -43,7 +43,7 @@ export const createWorkout = async (
             performed_at,
             notes
         )
-        VALUES ($1, $2, $3, $4, $5, $6)
+        VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW()), $6)
         RETURNING id, name, type, duration, performed_at, notes, created_at`,
         [
             userId,

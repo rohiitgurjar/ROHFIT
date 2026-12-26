@@ -41,51 +41,56 @@ function WorkoutDetails({
   const [editWeight, setEditWeight] = useState("");
   const [editReps, setEditReps] = useState("");
 
-  const loadWorkout = async () => {
-    if (!token) return;
-
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await apiRequest<WorkoutDetailsResponse>(
-        `/workouts/${workoutId}/details`,
-        {},
-        token
-      );
-
-      setWorkout(response.data);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load workout"
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadExercises = async () => {
-    if (!token) return;
-
-    try {
-      const response = await apiRequest<ExercisesResponse>(
-        "/exercises",
-        {},
-        token
-      );
-
-      setExercises(response.data);
-    } catch (err) {
-      console.error("Failed to load exercises:", err);
-    }
-  };
+  const [revision, setRevision] = useState(0);
+  const refreshDetails = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    loadWorkout();
-    loadExercises();
-  }, [workoutId, token]);
+    if (!token) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    apiRequest<WorkoutDetailsResponse>(`/workouts/${workoutId}/details`, { signal }, token)
+      .then(response => {
+        if (!signal.aborted) setWorkout(response.data);
+      })
+      .catch(err => {
+        if (!signal.aborted) setError(err instanceof Error ? err.message : "Cannot load workout");
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [workoutId, token, revision]);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    apiRequest<ExercisesResponse>("/exercises", { signal }, token)
+      .then(response => {
+        if (!signal.aborted) setExercises(response.data);
+      })
+      .catch(() => {
+        if (!signal.aborted) setError("Cannot load the exercise catalogue");
+      });
+    return () => controller.abort();
+  }, [token]);
+
+  const handleAddExercise = async (exerciseId: number) => {
+    if (!token || !workout || !exerciseId) return;
+    setActionLoading(true);
+    setError("");
+    try {
+      const orderIndex = Math.max(0, ...workout.exercises.map(item => item.orderIndex)) + 1;
+      await apiRequest(`/workouts/${workoutId}/exercises`, {
+        method: "POST", body: JSON.stringify({ exerciseId, orderIndex })
+      }, token);
+      refreshDetails();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Cannot add exercise");
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handleDeleteSet = async (setId: number) => {
     if (!token) return;
@@ -106,7 +111,7 @@ function WorkoutDetails({
         token
       );
 
-      await loadWorkout();
+      refreshDetails();
     } catch (err) {
       setError(
         err instanceof Error
@@ -171,7 +176,7 @@ function WorkoutDetails({
       );
 
       cancelEditSet();
-      await loadWorkout();
+      refreshDetails();
     } catch (err) {
       setError(
         err instanceof Error
@@ -208,7 +213,7 @@ function WorkoutDetails({
         token
       );
 
-      await loadWorkout();
+      refreshDetails();
     } catch (err) {
       setError(
         err instanceof Error
@@ -221,8 +226,7 @@ function WorkoutDetails({
   };
 
   const handleAddSet = async (
-    workoutExerciseId: number,
-    currentSetCount: number
+    workoutExerciseId: number
   ) => {
     if (!token) return;
 
@@ -237,13 +241,12 @@ function WorkoutDetails({
           body: JSON.stringify({
             weight: 0,
             reps: 1,
-            setOrder: currentSetCount + 1,
           }),
         },
         token
       );
 
-      await loadWorkout();
+      refreshDetails();
     } catch (err) {
       setError(
         err instanceof Error
@@ -307,6 +310,20 @@ function WorkoutDetails({
         </div>
       )}
 
+      <label>
+        Add exercise{" "}
+        <select
+          value=""
+          disabled={actionLoading}
+          onChange={event => handleAddExercise(Number(event.target.value))}
+        >
+          <option disabled value="">Choose an exercise</option>
+          {exercises.map(item => (
+            <option key={item.id} value={item.id}>{item.name}</option>
+          ))}
+        </select>
+      </label>
+
       <div className="workout-exercises-list">
         {workout.exercises.length === 0 ? (
           <p>No exercises in this workout.</p>
@@ -344,6 +361,7 @@ function WorkoutDetails({
                   <span>Set</span>
                   <span>Weight</span>
                   <span>Reps</span>
+                  <span>Actions</span>
                 </div>
 
                 {exercise.sets.map((set) => (
@@ -442,10 +460,7 @@ function WorkoutDetails({
               <button
                 type="button"
                 onClick={() =>
-                  handleAddSet(
-                    exercise.id,
-                    exercise.sets.length
-                  )
+                  handleAddSet(exercise.id)
                 }
                 disabled={actionLoading}
               >

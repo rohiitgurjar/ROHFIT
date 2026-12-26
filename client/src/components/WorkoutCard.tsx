@@ -1,3 +1,4 @@
+import { workoutTypes } from "../types/workout";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
@@ -45,6 +46,7 @@ function WorkoutCard({
     const workoutDuration = Number(duration);
 
     if (
+      type === "other" ||
       name.trim().length < 3 ||
       name.trim().length > 100 ||
       !Number.isInteger(workoutDuration) ||
@@ -91,9 +93,10 @@ function WorkoutCard({
               setType(event.target.value as Workout["type"])
             }
           >
-            <option value="cardio">Cardio</option>
-            <option value="strength">Strength</option>
-            <option value="flexibility">Flexibility</option>
+            {type === "other" && <option disabled value="other">Select a type</option>}
+            {workoutTypes.map(value => (
+              <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>
+            ))}
           </select>
 
           <label htmlFor={`duration-${workout.id}`}>
@@ -109,7 +112,7 @@ function WorkoutCard({
             required
           />
 
-          <button type="submit" disabled={isUpdating}>
+          <button type="submit" disabled={isUpdating || type === "other"}>
             {isUpdating ? "Saving..." : "Save Changes"}
           </button>
 
@@ -161,7 +164,9 @@ function WorkoutCard({
             <button
               type="button"
               className="delete-button"
-              onClick={() => onDelete(workout.id)}
+              onClick={() => {
+                if (window.confirm("Delete this workout and all its sets?")) onDelete(workout.id);
+              }}
               disabled={isDeleting || isUpdating}
               aria-label={`Delete ${workout.name}`}
             >

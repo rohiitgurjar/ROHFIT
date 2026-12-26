@@ -82,8 +82,8 @@ export const createGoal = async (
             id,
             goal_type,
             target_value,
-            start_date,
-            end_date,
+            start_date::text AS start_date,
+            end_date::text AS end_date,
             created_at`,
         [
             userId,
@@ -103,8 +103,8 @@ export const findGoalsByUserId = async (userId: number) => {
             id,
             goal_type,
             target_value,
-            start_date,
-            end_date,
+            start_date::text AS start_date,
+            end_date::text AS end_date,
             created_at
          FROM fitness_goals
          WHERE user_id = $1

@@ -1,3 +1,4 @@
+import { AppError } from "../utils/AppError";
 import pool from "../db";
 
 type WorkoutExerciseInput = {
@@ -33,7 +34,7 @@ export const createCompleteWorkout = async (
                 performed_at,
                 notes
             )
-            VALUES ($1, $2, $3, $4, $5, $6)
+            VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW()), $6)
             RETURNING id, name, type, duration, performed_at, notes, created_at`,
             [
                 userId,
@@ -57,8 +58,8 @@ export const createCompleteWorkout = async (
             );
 
             if (exerciseCheck.rows.length === 0) {
-                throw new Error(
-                    `Exercise ${exercise.exerciseId} not found or inactive`
+                throw new AppError(
+                    `Exercise ${exercise.exerciseId} not found or inactive`, 400
                 );
             }
 

@@ -29,10 +29,10 @@ export const findWorkoutDetails = async (
 
          FROM workouts w
 
-         JOIN workout_exercises we
+         LEFT JOIN workout_exercises we
              ON we.workout_id = w.id
 
-         JOIN exercises e
+         LEFT JOIN exercises e
              ON e.id = we.exercise_id
 
          LEFT JOIN workout_sets ws

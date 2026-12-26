@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-export const createCompleteWorkoutSchema = z.object({
-    name: z.string().trim().min(1).max(100),
-    type: z.string().trim().min(1).max(50),
-    duration: z.coerce.number().int().positive(),
+import { workoutSchema } from "./workoutSchema";
+
+export const createCompleteWorkoutSchema = workoutSchema.extend({
     performedAt: z.string().datetime().optional(),
     notes: z.string().trim().optional(),
 

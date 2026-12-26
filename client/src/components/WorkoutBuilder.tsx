@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "../services/api";
 import { useAuth } from "../context/useAuth";
 
+import { workoutTypes } from "../types/workout";
 import type { Exercise } from "../types/exercise";
 import type {
   CompleteWorkoutInput,
@@ -27,7 +28,7 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
   >([]);
 
   const [name, setName] = useState("");
-  const [type, setType] = useState("Strength");
+  const [type, setType] = useState("strength");
   const [duration, setDuration] = useState("");
 
   const [loadingExercises, setLoadingExercises] = useState(true);
@@ -116,6 +117,21 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
     );
   }
 
+  function removeSet(exerciseId: number, setOrder: number) {
+    setSelectedExercises(previous =>
+      previous.map(exercise => {
+        if (exercise.exerciseId !== exerciseId) return exercise;
+
+        return {
+          ...exercise,
+          sets: exercise.sets
+            .filter(set => set.setOrder !== setOrder)
+            .map((set, index) => ({ ...set, setOrder: index + 1 })),
+        };
+      })
+    );
+  }
+
   function updateSet(
     exerciseId: number,
     setOrder: number,
@@ -176,7 +192,7 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
       );
 
       setName("");
-      setType("Strength");
+      setType("strength");
       setDuration("");
       setSelectedExercises([]);
 
@@ -213,6 +229,8 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
+          minLength={3}
+          maxLength={100}
           placeholder="Push Day"
           required
         />
@@ -224,10 +242,9 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
           value={type}
           onChange={(event) => setType(event.target.value)}
         >
-          <option value="Strength">Strength</option>
-          <option value="Cardio">Cardio</option>
-          <option value="Hypertrophy">Hypertrophy</option>
-          <option value="Mobility">Mobility</option>
+          {workoutTypes.map(value => (
+            <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>
+          ))}
         </select>
       </label>
 
@@ -249,6 +266,7 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
           <p>Loading exercises...</p>
         ) : (
           <div className="exercise-options">
+            {!exercises.length && <p>No exercises available. Ask the site owner to load the exercise catalogue.</p>}
             {exercises.map((exercise) => (
               <button
                 key={exercise.id}
@@ -301,6 +319,7 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
                 <span>Set</span>
                 <span>Weight (kg)</span>
                 <span>Reps</span>
+                <span>Actions</span>
               </div>
 
               {selectedExercise.sets.map((set) => (
@@ -335,6 +354,15 @@ function WorkoutBuilder({ onCreated }: WorkoutBuilderProps) {
                       )
                     }
                   />
+                  <button
+                    type="button"
+                    className="delete-button builder-delete-set"
+                    aria-label={`Delete set ${set.setOrder}`}
+                    disabled={saving}
+                    onClick={() => removeSet(selectedExercise.exerciseId, set.setOrder)}
+                  >
+                    Delete
+                  </button>
                 </div>
               ))}
 

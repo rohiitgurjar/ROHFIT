@@ -1,6 +1,16 @@
 import { Request, Response, NextFunction } from "express";
 import { findWorkoutDetails } from "../repositories/workoutDetailsRepository";
 
+type ExerciseDetail = {
+    id: number;
+    exerciseId: number;
+    exerciseName: string;
+    muscleGroup: string;
+    equipment: string | null;
+    orderIndex: number;
+    sets: { id: number; weight: number; reps: number; setOrder: number }[];
+};
+
 const getUserId = (req: Request): number | null => {
     const userId = Number(req.user?.userId);
 
@@ -63,19 +73,20 @@ export const getWorkoutDetails = async (
             performedAt: firstRow.performed_at,
             notes: firstRow.notes,
             createdAt: firstRow.created_at,
-            exercises: [] as any[]
+            exercises: [] as ExerciseDetail[]
         };
 
         for (const row of rows) {
-            let exercise = workout.exercises.find(
-                (item) => item.id === Number(row.exercise_id)
-                    && item.orderIndex === row.order_index
-            );
+            // A workout without exercises still has one row from the LEFT JOIN.
+            if (row.workout_exercise_id == null) continue;
+            const linkId = Number(row.workout_exercise_id);
+            let exercise = workout.exercises.find(item => item.id === linkId);
 
             if (!exercise) {
                 exercise = {
-                    id: Number(row.exercise_id),
-                    name: row.exercise_name,
+                    id: linkId,
+                    exerciseId: Number(row.exercise_id),
+                    exerciseName: row.exercise_name,
                     muscleGroup: row.muscle_group,
                     equipment: row.equipment,
                     orderIndex: row.order_index,

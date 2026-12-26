@@ -75,7 +75,7 @@ export const getDashboardData = async (userId: number) => {
                 SELECT COUNT(*)
                 FROM workouts
                 WHERE user_id = $1
-                  AND performed_at::date = CURRENT_DATE
+                  AND COALESCE(performed_at, created_at)::date = CURRENT_DATE
             ) AS workouts_today
         `,
         [userId]
@@ -103,10 +103,11 @@ export const getDashboardData = async (userId: number) => {
             id,
             goal_type,
             target_value,
-            start_date,
-            end_date
+            start_date::text AS start_date,
+            end_date::text AS end_date
         FROM fitness_goals
         WHERE user_id = $1
+          AND start_date <= CURRENT_DATE
           AND (
               end_date IS NULL
               OR end_date >= CURRENT_DATE

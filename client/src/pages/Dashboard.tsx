@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import StatCard from "../components/StatCard";
 import WorkoutCard from "../components/WorkoutCard";
-import WorkoutForm from "../components/WorkoutForm";
+import { normalizeWorkoutType } from "../types/workout";
 
 import { apiRequest } from "../services/api";
 import { useAuth } from "../context/useAuth";
@@ -22,7 +22,8 @@ import WorkoutDetails from "../components/WorkoutDetails";
 type ApiWorkout = {
   id: number | string;
   name: string;
-  type: Workout["type"];
+  type: string;
+  performed_at: string | null;
   duration: number;
   created_at: string;
 };
@@ -30,11 +31,6 @@ type ApiWorkout = {
 type WorkoutsResponse = {
   success: boolean;
   data: ApiWorkout[];
-};
-
-type CreateWorkoutResponse = {
-  success: boolean;
-  data: ApiWorkout;
 };
 
 type DeleteWorkoutResponse = {
@@ -52,9 +48,9 @@ function toWorkout(workout: ApiWorkout): Workout {
   return {
     id: Number(workout.id),
     name: workout.name,
-    type: workout.type,
+    type: normalizeWorkoutType(workout.type),
     duration: Number(workout.duration),
-    date: new Date(workout.created_at).toLocaleDateString(),
+    date: new Date(workout.performed_at ?? workout.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }),
   };
 }
 
@@ -63,7 +59,8 @@ function Dashboard() {
 
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isAdding, setIsAdding] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision(value => value + 1);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
@@ -83,6 +80,7 @@ function Dashboard() {
 
   // Fetch existing workouts when Dashboard loads.
   useEffect(() => {
+    let cancelled = false;
     async function fetchWorkouts() {
       try {
         if (!token) {
@@ -95,23 +93,27 @@ function Dashboard() {
           token
         );
 
+        if (cancelled) return;
         setWorkouts(response.data.map(toWorkout));
       } catch (err) {
+        if (cancelled) return;
         setError(
           err instanceof Error
             ? err.message
             : "Failed to load workouts."
         );
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     
     fetchWorkouts();
-  }, [token]);
+    return () => { cancelled = true; };
+  }, [token, revision]);
 
   // Fetch dashboard
   useEffect(() => {
+    let cancelled = false;
     async function fetchDashboard() {
       try {
         if (!token) {
@@ -123,23 +125,27 @@ function Dashboard() {
           data: DashboardData;
         }>("/dashboard", { method: "GET" }, token);
 
+        if (cancelled) return;
         setDashboardData(response.data);
       } catch (err) {
+        if (cancelled) return;
         setActionError(
           err instanceof Error
             ? err.message
             : "Failed to load dashboard data."
         );
       } finally {
-        setDashboardLoading(false);
+        if (!cancelled) setDashboardLoading(false);
       }
     }
 
     fetchDashboard();
-  }, [token]);
+    return () => { cancelled = true; };
+  }, [token, revision]);
 
   // Analytics
   useEffect(() => {
+    let cancelled = false;
     async function fetchAnalytics() {
       try {
         if (!token) {
@@ -155,56 +161,23 @@ function Dashboard() {
           token
         );
 
+        if (cancelled) return;
         setAnalyticsData(response.data);
       } catch (err) {
+        if (cancelled) return;
         setActionError(
           err instanceof Error
             ? err.message
             : "Failed to load analytics."
         );
       } finally {
-        setAnalyticsLoading(false);
+        if (!cancelled) setAnalyticsLoading(false);
       }
     }
 
     fetchAnalytics();
-  }, [token]);
-
-  // Create a workout through the backend.
-  async function handleAddWorkout(newWorkout: NewWorkout): Promise<void> {
-    if (!token) {
-      throw new Error("Please log in first.");
-    }
-
-    setActionError("");
-    setIsAdding(true);
-
-    try {
-      const response = await apiRequest<CreateWorkoutResponse>(
-        "/workouts",
-        {
-          method: "POST",
-          body: JSON.stringify(newWorkout),
-        },
-        token
-      );
-
-      // Add the actual record returned by the database.
-      const savedWorkout = toWorkout(response.data);
-
-      setWorkouts((previous) => [savedWorkout, ...previous]);
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Failed to add workout.";
-
-      setActionError(message);
-      throw err;
-    } finally {
-      setIsAdding(false);
-    }
-  }
+    return () => { cancelled = true; };
+  }, [token, revision]);
 
   // Delete a workout through the backend.
   async function handleDeleteWorkout(id: number) {
@@ -223,7 +196,8 @@ function Dashboard() {
         token
       );
 
-      // Remove it from the UI only after server success.
+      if (selectedWorkoutId === id) setSelectedWorkoutId(null);
+      refresh();
       setWorkouts((previous) =>
         previous.filter((workout) => workout.id !== id)
       );
@@ -261,7 +235,7 @@ function Dashboard() {
       );
 
       const savedWorkout = toWorkout(response.data);
-
+      refresh();
       setWorkouts((previous) =>
         previous.map((workout) =>
           workout.id === id ? savedWorkout : workout
@@ -491,17 +465,14 @@ function Dashboard() {
 
       {selectedWorkoutId !== null && (
         <WorkoutDetails
+          key={`${selectedWorkoutId}-${revision}`}
           workoutId={selectedWorkoutId}
           onClose={() => setSelectedWorkoutId(null)}
         />
       )}
 
       <section className="add-workout-section">
-        <WorkoutBuilder
-          onCreated={() => {
-            window.location.reload();
-          }}
-        />
+        <WorkoutBuilder onCreated={refresh} />
       </section>
     </main>
   );

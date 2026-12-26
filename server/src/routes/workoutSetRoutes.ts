@@ -6,14 +6,14 @@ import {
     deleteSet
 } from "../controllers/workoutSetController";
 import { authenticateUser } from "../middleware/authenticateUser";
-import { addSetToWorkoutExerciseSchema } from "../schemas/workoutSetSchema";
+import { addSetToWorkoutExerciseSchema, appendSetSchema } from "../schemas/workoutSetSchema";
 
 const router = Router();
 
 router.post(
     "/workout-exercises/:workoutExerciseId/sets",
     authenticateUser,
-    validate(addSetToWorkoutExerciseSchema),
+    validate(appendSetSchema),
     addSet
 );
 

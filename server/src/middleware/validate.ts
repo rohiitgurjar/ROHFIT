@@ -1,6 +1,5 @@
 import { Response, Request, NextFunction } from "express";
-import { success, ZodSchema } from "zod";
-import { Schema } from "zod/v3"
+import type { ZodSchema } from "zod";
 
 export const validate = (schema: ZodSchema) => {
     return (req:Request , res:Response, next:NextFunction) => {
@@ -14,6 +13,7 @@ export const validate = (schema: ZodSchema) => {
             });
         }
 
+        req.body = result.data;
         next();
     };
 };

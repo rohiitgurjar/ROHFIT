@@ -15,6 +15,12 @@ export async function apiRequest<T>(
     },
   });
 
+  if (response.status === 401 && token && sessionStorage.getItem("token") === token) {
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
+    window.location.replace("/login");
+    throw new Error("Session expired. Please log in again.");
+  }
   const data = await response.json();
 
   if (!response.ok) {

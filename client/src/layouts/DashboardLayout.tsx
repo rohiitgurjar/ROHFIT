@@ -47,7 +47,7 @@ function DashboardLayout({ children }: DashboardLayoutProps) {
 
         <div className="sidebar-footer">
             <span className="status-dot" />
-            Your fitness journey starts here
+            <span className="tagline">Your fitness journey starts here</span>
 
             <button
                 type="button"
