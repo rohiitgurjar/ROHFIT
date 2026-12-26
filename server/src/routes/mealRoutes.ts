@@ -1,7 +1,9 @@
 import { Router } from "express";
 import {
     createMealController,
-    getMeals
+    getMeals,
+    updateMealController,
+    deleteMealController
 } from "../controllers/mealController";
 import { validate } from "../middleware/validate";
 import { createMealSchema } from "../schemas/createMealSchema";
@@ -17,5 +19,8 @@ router.post(
     validate(createMealSchema),
     createMealController
 );
+
+router.put("/meals/:id", authenticateUser, validate(createMealSchema), updateMealController);
+router.delete("/meals/:id", authenticateUser, deleteMealController);
 
 export default router;

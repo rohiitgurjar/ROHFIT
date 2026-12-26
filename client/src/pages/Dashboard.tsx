@@ -176,6 +176,7 @@ function Dashboard() {
         <div className="summary-card">
           <p className="eyebrow">TODAY</p>
           <h2>Nutrition</h2>
+          <Link to="/nutrition" className="history-link">Log meals</Link>
 
           <div className="summary-row">
             <span>Calories</span>

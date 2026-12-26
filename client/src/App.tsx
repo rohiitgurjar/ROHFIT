@@ -14,6 +14,7 @@ import DashboardLayout from "./layouts/DashboardLayout";
 
 import Dashboard from "./pages/Dashboard";
 import Workouts from "./pages/Workouts";
+import Nutrition from "./pages/Nutrition";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 
@@ -56,6 +57,7 @@ function AppRoutes() {
           }
         />
         <Route path="/workouts" element={<DashboardLayout><Workouts /></DashboardLayout>} />
+        <Route path="/nutrition" element={<DashboardLayout><Nutrition /></DashboardLayout>} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

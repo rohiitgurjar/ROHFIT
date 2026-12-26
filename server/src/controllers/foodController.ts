@@ -1,127 +1,41 @@
-import { Request, Response, NextFunction } from "express";
-import {
-    findFoods,
-    findFoodById,
-    createFood
-} from "../repositories/foodRepository";
+import type { Request, Response, NextFunction } from "express";
+import { findFoods, findFoodById, createFood } from "../repositories/foodRepository";
+import { foodQuerySchema } from "../schemas/foodSchema";
+import { AppError } from "../utils/AppError";
+import { toFood } from "../utils/toFood";
 
-const getFoodId = (req: Request): number | null => {
-    const id = Number(req.params.id);
-
-    if (!Number.isSafeInteger(id) || id <= 0) {
-        return null;
-    }
-
+function userId(req: Request) {
+    const id = Number(req.user?.userId);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new AppError("Invalid authenticated user", 401);
     return id;
+}
+
+export const getFoods = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const id = userId(req);
+        const parsed = foodQuerySchema.safeParse(req.query);
+        if (!parsed.success) throw new AppError("Invalid food search", 400);
+        const foods = await findFoods(id, parsed.data.search);
+        res.json({ success: true, data: foods.map(toFood) });
+    } catch (error) { next(error); }
 };
 
-export const getFoods = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-) => {
+export const getFoodById = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const search =
-            typeof req.query.search === "string"
-                ? req.query.search.trim()
-                : undefined;
-
-        const foods = await findFoods(search);
-
-        return res.status(200).json({
-            success: true,
-            data: foods.map(food => ({
-                id: Number(food.id),
-                name: food.name,
-                caloriesPer100g: Number(food.calories_per_100g),
-                proteinPer100g: Number(food.protein_per_100g),
-                carbsPer100g: Number(food.carbs_per_100g),
-                fatsPer100g: Number(food.fats_per_100g),
-                createdAt: food.created_at
-            }))
-        });
-    } catch (error) {
-        next(error);
-    }
+        const id = userId(req);
+        const foodId = Number(req.params.id);
+        if (!Number.isSafeInteger(foodId) || foodId <= 0 || foodId > 2147483647) throw new AppError("Invalid food ID", 400);
+        const food = await findFoodById(id, foodId);
+        if (!food) throw new AppError("Food not found", 404);
+        res.json({ success: true, data: toFood(food) });
+    } catch (error) { next(error); }
 };
 
-export const getFoodById = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-) => {
+export const createFoodController = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const id = getFoodId(req);
-
-        if (id === null) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid food ID"
-            });
-        }
-
-        const food = await findFoodById(id);
-
-        if (!food) {
-            return res.status(404).json({
-                success: false,
-                message: "Food not found"
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            data: {
-                id: Number(food.id),
-                name: food.name,
-                caloriesPer100g: Number(food.calories_per_100g),
-                proteinPer100g: Number(food.protein_per_100g),
-                carbsPer100g: Number(food.carbs_per_100g),
-                fatsPer100g: Number(food.fats_per_100g),
-                createdAt: food.created_at
-            }
-        });
-    } catch (error) {
-        next(error);
-    }
-};
-
-export const createFoodController = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-) => {
-    try {
-        const {
-            name,
-            caloriesPer100g,
-            proteinPer100g,
-            carbsPer100g,
-            fatsPer100g
-        } = req.body;
-
-        const food = await createFood(
-            name,
-            caloriesPer100g,
-            proteinPer100g,
-            carbsPer100g,
-            fatsPer100g
-        );
-
-        return res.status(201).json({
-            success: true,
-            message: "Food created successfully",
-            data: {
-                id: Number(food.id),
-                name: food.name,
-                caloriesPer100g: Number(food.calories_per_100g),
-                proteinPer100g: Number(food.protein_per_100g),
-                carbsPer100g: Number(food.carbs_per_100g),
-                fatsPer100g: Number(food.fats_per_100g),
-                createdAt: food.created_at
-            }
-        });
-    } catch (error) {
-        next(error);
-    }
+        const id = userId(req);
+        const { name, caloriesPer100g, proteinPer100g, carbsPer100g, fatsPer100g } = req.body;
+        const food = await createFood(id, name, caloriesPer100g, proteinPer100g, carbsPer100g, fatsPer100g);
+        res.status(201).json({ success: true, message: "Personal food created", data: toFood(food) });
+    } catch (error) { next(error); }
 };

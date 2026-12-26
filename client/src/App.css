@@ -844,3 +844,49 @@
   .workout-card-note { max-width: 200px; }
   .dashboard-header { flex-wrap: wrap; gap: 10px; }
 }
+
+/* Nutrition */
+.nutrition-page { min-width: 0; }
+.nutrition-page .dashboard-header, .nutrition-page .section-heading { flex-wrap: wrap; gap: 12px; }
+.nutrition-page .summary-card { min-width: 0; }
+.nutrition-date-control, .meal-actions { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.nutrition-page label { display: grid; gap: 6px; font-size: 13px; color: #aebbb2; min-width: 0; }
+.nutrition-page input, .nutrition-page select {
+  min-width: 0; width: 100%; max-width: 100%; color: #ecf4ec; color-scheme: dark;
+  font: inherit; padding: 10px; background: #142019; border: 1px solid #465549; border-radius: 8px;
+}
+.nutrition-values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
+.nutrition-values > div { background: #18241c; padding: 14px; border-radius: 10px; display: grid; gap: 5px; min-width: 0; }
+.nutrition-values span, .muted-copy { color: #9ba99e; font-size: 13px; }
+.nutrition-values strong { color: #b7f45a; font-size: 21px; overflow-wrap: anywhere; }
+.nutrition-values small { font-size: 12px; font-weight: normal; color: #aebbb2; }
+.meal-history-card { margin: 12px 0; }
+.meal-history-card h3, .food-result strong, .meal-draft-item strong { overflow-wrap: anywhere; }
+.meal-history-item, .food-result, .meal-draft-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-block-end: 1px solid #35473a; min-width: 0; }
+.meal-history-item small { color: #aebbb2; margin-left: 6px; }
+.meal-total { text-align: right; padding-top: 12px; font-weight: 600; }
+.meal-values { display: block; color: #aebbb2; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.meal-builder { margin-top: 24px; scroll-margin-top: 16px; }
+.meal-form { display: grid; gap: 20px; }
+.nutrition-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.food-picker, .meal-draft, .personal-food-form { background: #1b2820; border: 1px solid #35473a; border-radius: 12px; padding: 14px; min-width: 0; }
+.food-results { max-height: 320px; overflow: auto; margin-top: 10px; }
+.food-source { font-size: 12px; color: #94a59a; text-decoration: underline; }
+span.food-source { text-decoration: none; }
+.meal-draft-item { grid-template-columns: minmax(0,1fr) minmax(70px,100px) auto; }
+.personal-food-form { display: grid; gap: 12px; margin-top: 20px; }
+.personal-food-form .nutrition-form-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.nutrition-page .section-heading h3, .nutrition-page .section-heading h2 { margin: 0; }
+@media (max-width: 750px) {
+  .nutrition-values, .nutrition-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .meal-history-item { grid-template-columns: minmax(0,1fr); gap: 2px; }
+}
+@media (max-width: 430px) {
+  .nutrition-form-grid { grid-template-columns: minmax(0,1fr); }
+  .meal-draft-item { grid-template-columns: minmax(0,1fr) auto; }
+  .meal-draft-item > div { grid-column: 1/-1; }
+  .meal-draft-item .quantity-label { max-width: 120px; }
+  .nutrition-values > div { padding: 10px; }
+  .nutrition-values strong { font-size: 18px; }
+  .nutrition-date-control { width: 100%; }
+}

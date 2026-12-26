@@ -34,6 +34,9 @@ function DashboardLayout({ children }: DashboardLayoutProps) {
           <NavLink to="/workouts" className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}>
             <span>🏋️</span> Workouts
           </NavLink>
+          <NavLink to="/nutrition" className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}>
+            <span>🍽</span> Nutrition
+          </NavLink>
         </nav>
 
         <div className="sidebar-footer">

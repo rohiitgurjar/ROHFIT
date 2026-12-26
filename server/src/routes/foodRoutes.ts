@@ -10,8 +10,8 @@ import { createFoodSchema } from "../schemas/foodSchema";
 
 const router = Router();
 
-router.get("/foods", getFoods);
-router.get("/foods/:id", getFoodById);
+router.get("/foods", authenticateUser, getFoods);
+router.get("/foods/:id", authenticateUser, getFoodById);
 
 router.post(
     "/foods",

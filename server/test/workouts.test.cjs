@@ -39,7 +39,7 @@ before(async () => {
     created = true;
     assert.equal((await pool.query("SELECT current_schema() AS name")).rows[0].name, schema);
     await setup();
-    assert.equal((await pool.query("SELECT * FROM foods")).rowCount, 0);
+    assert.equal((await pool.query("SELECT * FROM foods")).rowCount, 9);
     await setup({ demo: true });
     await setup({ demo: true });
     server = app.listen(0, "127.0.0.1");
@@ -138,7 +138,7 @@ test("unauthenticated writes and reads are rejected", async () => {
 });
 
 test("repeat setup keeps demo foods unique and nutrition scales with grams", async () => {
-    const foods = await api("foods");
+    const foods = await api("foods?search=Demo");
     assert.equal(foods.length, 4);
     const foodId = foods.find(f => f.name === "Demo rice").id;
     await api("meals", { body: { name: "Lunch", entries: [{ foodId, quantityGrams: 150 }] }, status: 201 });
@@ -198,4 +198,76 @@ test("workout dates and notes are preserved, editable and clearable", async () =
     assert.equal(changed.notes, null);
     assert.equal((await api(path + "/details")).notes, null);
     await api(path, { method: "PUT", body: { ...base, notes: "x".repeat(1001) }, status: 400 });
+});
+
+test("reference foods stay unique, personal foods stay private, and anonymous reads fail", async () => {
+    const catalogue = await api("foods");
+    assert.equal(catalogue.filter(f => f.source === "reference").length, 9);
+    await api("foods", { token: "", status: 401 });
+    const rice = (await api("foods?search=white%20rice"))[0];
+    assert.equal(rice.sourceRef, 168878);
+    assert.equal(rice.caloriesPer100g, 130);
+    const foodInput = { name: "Personal recipe", caloriesPer100g: 200,
+        proteinPer100g: 10, carbsPer100g: 20, fatsPer100g: 4 };
+    const privateFood = await api("foods", { body: foodInput, status: 201 });
+    assert.equal(privateFood.source, "personal");
+    assert.equal((await api("foods?search=Personal%20recipe")).length, 1);
+    assert.equal((await api("foods?search=Personal%20recipe", { token: other })).length, 0);
+    await api("foods/" + privateFood.id, { token: other, status: 404 });
+    await api("meals", { token: other, body: {
+        name: "Forbidden meal", entries: [{ foodId: privateFood.id, quantityGrams: 100 }]
+    }, status: 400 });
+    await api("foods", { body: { ...foodInput, proteinPer100g: 200 }, status: 400 });
+    await api("foods", { body: { ...foodInput, carbsPer100g: 99, fatsPer100g: 99 }, status: 400 });
+});
+
+test("meal editing is atomic, owner-scoped, and updates daily totals", async () => {
+    const baseline = (await api("dashboard")).today.calories;
+    const rice = (await api("foods?search=Demo%20rice"))[0];
+    const dal = (await api("foods?search=Demo%20dal"))[0];
+    const meal = await api("meals", { body: {
+        name: "Multi-food meal", mealType: "Lunch", entries: [
+            { foodId: rice.id, quantityGrams: 150 },
+            { foodId: dal.id, quantityGrams: 100 }
+        ]
+    }, status: 201 });
+    const path = "meals/" + meal.id;
+    assert.equal((await api("dashboard")).today.calories, baseline + 305);
+    const today = (await pool.query("SELECT CURRENT_DATE::text AS day")).rows[0].day;
+    async function dayResponse(date, token = owner) {
+        const r = await fetch(`http://127.0.0.1:${server.address().port}/api/meals?date=${date}`, {
+            headers: { Authorization: "Bearer " + token }
+        });
+        assert.equal(r.status, 200);
+        return r.json();
+    }
+    const initial = await dayResponse(today);
+    const saved = initial.data.find(item => item.id === meal.id);
+    assert.equal(saved.totals.calories, 305);
+    assert.equal(saved.entries[0].food.caloriesPer100g, 130);
+    assert.equal(initial.totals.calories, baseline + 305);
+    const replacement = { name: "Updated lunch", mealType: "lunch", entries: [{ foodId: dal.id, quantityGrams: 200 }] };
+    await api(path, { method: "PUT", body: replacement, token: other, status: 404 });
+    await api(path, { method: "DELETE", token: other, status: 404 });
+    await api(path, { method: "PUT", body: { ...replacement, entries: [...replacement.entries, { foodId: 2147483647, quantityGrams: 100 }] }, status: 400 });
+    assert.deepEqual((await dayResponse(today)).data.find(item => item.id === meal.id), saved);
+    await api(path, { method: "PUT", body: replacement });
+    assert.equal((await api("dashboard")).today.calories, baseline + 220);
+    assert.equal((await api("analytics?days=1")).nutrition[0].calories, baseline + 220);
+    assert.equal((await dayResponse(today)).data.find(item => item.id === meal.id).entries.length, 1);
+    assert.equal((await dayResponse(today, other)).totals.calories, 0);
+    await api(path, { method: "DELETE" });
+    assert.equal((await api("dashboard")).today.calories, baseline);
+    assert.equal((await pool.query("SELECT COUNT(*) AS n FROM meal_entries WHERE meal_id = $1", [meal.id])).rows[0].n, "0");
+});
+
+test("meal date filter uses the same India day boundary as dashboard", async () => {
+    const rice = (await api("foods?search=white%20rice"))[0];
+    const meal = await api("meals", { body: { name: "Backdated rice",
+        consumedAt: "2026-08-09T18:30:00.000Z", entries: [{ foodId: rice.id, quantityGrams: 100 }]
+    }, status: 201 });
+    assert.ok((await api("meals?date=2026-08-10")).some(m => m.id === meal.id));
+    assert.ok(!(await api("meals?date=2026-08-09")).some(m => m.id === meal.id));
+    await api("meals?date=2026-02-30", { status: 400 });
+    await api("meals", { body: { name: "Invalid portion", entries: [{ foodId: rice.id, quantityGrams: 0.001 }] }, status: 400 });
 });
